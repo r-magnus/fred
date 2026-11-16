@@ -329,3 +329,43 @@ was started**, so fetching, unpacking and swapping a pack on iOS are untested.
 - Everything on the current twelve packs.
 - A bundle download on iOS, start to finish.
 - A real iPhone, as before.
+
+## 2026-11-16: main brought onto `ios-testflight`
+
+`origin/main` at `bbb56b2` (70 commits: offline routes #223/#226, regions
+#224, deep thinking #21, follow-ups #228, UX passes 1-5) merged into
+`ios-testflight`. Main itself is untouched; the iOS work stays on this branch.
+
+**What ran.** One conflict, in `App.tsx`'s `send`: main added the `again`
+argument (deep thinking), this branch the curly-apostrophe fix; both kept.
+`npm install` changed only the lockfile (`pmtiles` is now an app dependency,
+no longer dev-only). `npm run typecheck` passes; `npm test` 464 pass, 1
+skipped. No prebuild: `app.json` did not move on main and `pmtiles` is plain
+JavaScript. `pod install` ran clean, FTS5 still set in op-sqlite's xcconfig.
+Release build for the FredTest simulator succeeded. The Hermes bundle has no
+`utf-16le` and does carry main's new code.
+
+**What was seen.** The app launches on main's new screen (round menu button),
+loads the six old packs with parity on every one, and answers: the bee-sting
+card in 3.5 s; "i’m lost" on its own gets the lost card in 3.6 s; a written
+answer (wet firewood) completes, slowly (1,007 tokens, 82 s; the simulator is
+not a measurement).
+
+**A main bug, not an iOS one.** "i’m lost" asked straight after the bee-sting
+question gets *"Hey, being lost is frightening, I'm here with you"* followed by
+the bee-sting steps. The understanding step rewrote it as "how to treat a bee
+sting when lost" and the follow-up path answered that. The same pair through
+`tools/eval/src/run-chats.ts` on this Mac gives the same outcome (a generated
+answer from the bee-sting passages), so it is in rag-core, not the iOS build.
+Seen on the old six packs only; to be checked on the current twelve before
+anyone fixes it on main. On the simulator it takes about 100 s, which first
+looked like a hang; it is a slow generation.
+
+**Not reached.** The tap helper's clicks did not land this session (no view of
+the Device Hub window to place them), so nothing new on the map was tried:
+long-press route planning, Start (GPS watch, keep-awake, map turned by the
+compass via `NativeUserLocation mode="heading"`), the region offer and regions
+in Offline maps, the setup wizard's region choice. These are the parts of main
+with new native-facing calls on iOS: expo-file-system `FileHandle` byte reads
+of the `.pmtiles` files (`route-source.ts`), `Location.watchPositionAsync`, and
+MapLibre's heading mode. All untested on iOS.

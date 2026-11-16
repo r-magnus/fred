@@ -1,3 +1,16 @@
+# Update, 2026-11-16: main merged into `ios-testflight`
+
+`ios-testflight` now carries main up to `bbb56b2` (routes, regions, deep
+thinking, UX passes). It builds and runs on the FredTest simulator; typecheck
+and tests pass. Main was not changed. Full notes: the 2026-11-16 section of
+`docs/results-ios-build.md`. Open from that session:
+
+- **Routes, regions and the compass-turned map are untested on iOS** (taps did
+  not land). Try them in the simulator before the next TestFlight upload.
+- **A rag-core bug on main**: "i’m lost" straight after the bee-sting question
+  gets bee-sting steps. Same on the desktop harness; check on the twelve packs.
+- `buildNumber` is still "1": raise it only if build 1 has been uploaded.
+
 # Handoff from the Mac session — iOS, 2026-10-07
 
 Supersedes the 2026-09-22 note (the first iOS build). The full write-up is

@@ -19,6 +19,8 @@ import {
 } from '@fred/rag-core';
 import * as ort from 'onnxruntime-react-native';
 import { initLlama, type LlamaContext } from 'llama.rn';
+import { Platform } from 'react-native';
+import { threadsFor } from './threads.ts';
 
 interface LoadedPack {
   readonly manifest: PackManifest;
@@ -362,10 +364,10 @@ export class ModelLoadError extends Error {
 export async function createDeviceBackend(
   opts: DeviceBackendOptions,
 ): Promise<DeviceBackend> {
-  // llama.rn defaults to 4 threads. The Snapdragon 8s Gen 4 has 8 cores, and M0
-  // measured its prefill at 8 threads, so leaving the default in place both
-  // halves throughput and makes on-device numbers incomparable to the baseline.
-  const N_THREADS = 8;
+  // llama.rn defaults to 4 threads on Android, which halved the Nothing Phone
+  // (3)'s throughput (8 cores, docs/results-m3.md). iPhones get 2: 8 threads on
+  // an iPhone's 6 cores made one answer take about 6 minutes (#290, threads.ts).
+  const N_THREADS = threadsFor(Platform.OS);
   // 2048 was too small: a 1095-token RAG prompt left only 953 tokens, and
   // generation ran until "context full" rather than finishing an answer.
   const N_CTX = 4096;
@@ -527,7 +529,7 @@ export async function createDeviceBackend(
   // "gpu: true" here means a GPU device exists, not that layers are on it; the
   // devices list is what would reveal an offload if n_gpu_layers regressed.
   const backend: DeviceBackend = {
-    genInfo: { nCtx: nCtxUsed, gpu: info.gpu, devices: info.devices, reasonNoGPU: info.reasonNoGPU, androidLib: info.androidLib },
+    genInfo: { nCtx: nCtxUsed, threads: N_THREADS, gpu: info.gpu, devices: info.devices, reasonNoGPU: info.reasonNoGPU, androidLib: info.androidLib },
     embeddingSpec: () => opts.spec,
     embed,
     async countTokens(texts: readonly string[]): Promise<number[]> {

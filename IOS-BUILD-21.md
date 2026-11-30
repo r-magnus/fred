@@ -49,8 +49,12 @@ Everything else is JavaScript:
 - **Field cards 0.11.1 in the guides download.** Already published
   (2026-11-30); nothing to build. New setups get the updated cards.
 
-Android 0.2.0-6 from this commit, on Ryan's Nothing Phone (3) on 2026-11-30:
-all 8 core speeds read, 8 threads chosen, a written answer in 19.1 s.
+**Android 0.2.0-6 is already out** (published on fred-app 2026-11-30) from
+this same commit. Its release build was checked on Ryan's Nothing Phone (3):
+all 8 core speeds read, 8 threads chosen; "which hiking boots last the
+longest" got "Did you mean one of these?" with 2 boot questions in about
+12 s; tapping one was answered from Wikivoyage (first words in 2 s, done in
+18 s).
 
 ## Build
 
@@ -96,6 +100,14 @@ Install from TestFlight over the current build, so the guides stay.
    one isn't in my guides…" followed by "Did you mean one of these?" and 2–3
    boot questions as buttons. Tap one: it should be asked and answered.
 5. **Ratings still send:** thumbs up on one reply.
+
+## Known, not a reason to stop
+
+Right after an answered question, an unrelated question can get glued to
+it: after the boots answer above, "can i keep hiking if i have the runs"
+gets boot and sock advice. Android 0.2.0-5 and 0.2.0-6 do the same, so it
+isn't new in this build. It's tracked in #295 for the next update. If you
+see it, note it, but don't hold the build for it.
 
 ## Then
 

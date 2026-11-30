@@ -16,8 +16,10 @@ build should confirm.
 
 ## What to build
 
-**Branch `cores-290` at `700b152` or later** (draft PR #292, on top of `main`
-`8738709`). It isn't merged yet, on purpose: the new Swift code below has
+**Branch `cores-290` at `74e4ac7` or later** (draft PR #292, on top of `main`
+`d6bdc71`). Ryan is deciding whether the "Did you mean" buttons (#286 round 2,
+branch `question-back-286`) also go in. If they do, this note will name a
+different commit; until then, build this one. It isn't merged yet, on purpose: the new Swift code below has
 never been compiled, and it shouldn't reach `main` until this build passes.
 If the build or the check fails, stop and report back rather than fixing it
 on `main`.
@@ -41,6 +43,12 @@ installed fresh (EAS does this).
   follow-up right after an answered question is read together with that
   question; a card that doesn't cover the follow-up says so; "done" after a
   step in a card gets the next step.
+- **A new problem starts its own topic (#286, PR #293).** JavaScript only:
+  "my knees kill me going downhill, what can i do" right after a sunburn
+  question was read as both and answered from the sunburn page. "What can I
+  do" now ties a message to the earlier one only when the message names
+  nothing else, the earlier message only set the scene, or there's an
+  emergency.
 
 Android: the same code passed on Ryan's Nothing Phone (3) on 2026-11-30. It
 read all 8 core speeds, chose 8 threads, and a written answer took 19.1 s.
@@ -50,7 +58,7 @@ read all 8 core speeds, chose 8 threads, and a written answer took 19.1 s.
 From `apps/mobile`:
 
 ```sh
-git fetch origin && git checkout cores-290 && git log -1 --oneline   # 700b152 or later
+git fetch origin && git checkout cores-290 && git log -1 --oneline   # 74e4ac7 or later
 npm install
 eas build --platform ios --profile production --auto-submit
 ```

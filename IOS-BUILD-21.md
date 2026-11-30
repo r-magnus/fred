@@ -1,75 +1,75 @@
-# For the Mac: iOS build 21 (thread count from the phone's cores)
+# For the Mac: iOS build 21 — GO (same code as Android 0.2.0-6)
 
-Written 2026-11-30 on the Linux machine. Tickets #290 and #286. If build 20
-wasn't the last one uploaded, use the next free build number; the version
-stays **0.2.0**.
-
-## Why this build matters
-
-An iPhone SE (3rd gen) tester waited **about 6 minutes** for one written
-answer. Fred gave the model 8 threads on every phone, but an iPhone has 6
-cores and only 2 of them are fast, so the threads kept stalling while they
-waited for each other. This build gives an iPhone one thread per fast core:
-**2**. That should bring written answers down to roughly a minute or less on
-older iPhones (an estimate: no iPhone has been timed yet). That's what this
-build should confirm.
+Written 2026-11-30 on the Linux machine. **Ryan has given the go-ahead:**
+build this, check it, and send it to the external testers. Tickets #290 and
+#286. If build 20 wasn't the last one uploaded, use the next free build
+number. The version stays **0.2.0**.
 
 ## What to build
 
-**Branch `cores-290` at `74e4ac7` or later** (draft PR #292, on top of `main`
-`d6bdc71`). Ryan is deciding whether the "Did you mean" buttons (#286 round 2,
-branch `question-back-286`) also go in. If they do, this note will name a
-different commit; until then, build this one. It isn't merged yet, on purpose: the new Swift code below has
-never been compiled, and it shouldn't reach `main` until this build passes.
-If the build or the check fails, stop and report back rather than fixing it
-on `main`.
+**Branch `release-0.2.0-6` at `da976f1`** (PR #294). Android 0.2.0-6
+(versionCode 6) is built from this same commit, so both platforms ship
+identical code. Build that exact commit, not `main`: the release branch is
+merged to `main` only after this iOS build passes, because its new Swift
+code has never been compiled.
 
-## What changed since build 20 (`c64a830`)
+If the build or the iPhone check fails, stop and report back (comment on
+PR #294). Don't fix it on `main`, and don't send a build to testers that
+failed a check.
+
+## What's new since build 20 (`c64a830`)
 
 **One native change: a new local module, `apps/mobile/modules/fred-cores`.**
-It has an Apple side (`ios/FredCoresModule.swift`, `ios/FredCores.podspec`)
+Its Apple side (`ios/FredCoresModule.swift`, `ios/FredCores.podspec`) is
 written the same way as `modules/fred-backup`, which already builds. Expo's
-autolinking picks it up from `modules/`, so nothing needs to be added by
-hand. The pod list changes by one pod (`FredCores`), so the pods are
-installed fresh (EAS does this).
+autolinking picks it up from `modules/`, so nothing needs adding by hand.
+The pod list gains one pod (`FredCores`); EAS installs the pods fresh.
 
-- **Thread count from the phone (#290, PR #291 + #292).** At model load the
-  app asks iOS how many performance cores it has (`hw.perflevel0.physicalcpu`,
-  the same count llama.cpp reads on Apple devices) and runs the model on
-  that many threads, never more than 8. Every iPhone so far reports **2**,
-  including the iPhone 18 Pro. If the module is missing or the number can't
-  be read, Fred uses 2. The rule is in `apps/mobile/src/threads.ts`.
-- **Follow-up fixes (#286 round 1, PR #289).** JavaScript only: a vague
-  follow-up right after an answered question is read together with that
-  question; a card that doesn't cover the follow-up says so; "done" after a
-  step in a card gets the next step.
-- **A new problem starts its own topic (#286, PR #293).** JavaScript only:
-  "my knees kill me going downhill, what can i do" right after a sunburn
-  question was read as both and answered from the sunburn page. "What can I
-  do" now ties a message to the earlier one only when the message names
-  nothing else, the earlier message only set the scene, or there's an
-  emergency.
+Everything else is JavaScript:
 
-Android: the same code passed on Ryan's Nothing Phone (3) on 2026-11-30. It
-read all 8 core speeds, chose 8 threads, and a written answer took 19.1 s.
+- **Faster answers on iPhones (#290).** An iPhone SE (3rd gen) tester waited
+  about 6 minutes for one written answer. Fred gave the model 8 threads on
+  every phone, but iPhones have 6 cores and only 2 fast ones, so the threads
+  stalled waiting on each other. Fred now asks the phone how many fast
+  (performance) cores it has and uses one thread per fast core, never more
+  than 8. Every iPhone so far reports **2**, including the iPhone 18 Pro. If
+  the number can't be read, Fred uses 2. The rule is in
+  `apps/mobile/src/threads.ts`.
+- **"Did you mean one of these?" (#286).** Where Fred would only say "That
+  one isn't in my guides", he now also offers up to 3 questions he can
+  answer, as buttons; a tap asks it. The choices are checked before they're
+  shown, so a tap never leads to another dead end. Never in an emergency,
+  and never for doses, forecasts or things to buy. Code:
+  `packages/rag-core/src/ask-back.ts`, buttons in `App.tsx`.
+- **Follow-ups (#286, PRs #289 and #293).** A vague follow-up right after an
+  answered question is read with that question; a card that doesn't cover the
+  follow-up says so; "done" after a step gets the next step. A new problem
+  ("my knees kill me going downhill, what can i do" after a sunburn question)
+  now starts its own topic instead of being mixed with the old one.
+- **Field cards 0.11.1 in the guides download.** Already published
+  (2026-11-30); nothing to build. New setups get the updated cards.
+
+Android 0.2.0-6 from this commit, on Ryan's Nothing Phone (3) on 2026-11-30:
+all 8 core speeds read, 8 threads chosen, a written answer in 19.1 s.
 
 ## Build
 
 From `apps/mobile`:
 
 ```sh
-git fetch origin && git checkout cores-290 && git log -1 --oneline   # 74e4ac7 or later
+git fetch origin && git checkout da976f1 && git log -1 --oneline
 npm install
 eas build --platform ios --profile production --auto-submit
 ```
 
 Same as builds 17 and 20: answer **no** to every Apple login prompt. The
-NuGet onnxruntime-c plugin is still in place.
+NuGet onnxruntime-c plugin is still in place. App Privacy is already up to
+date (Ryan, 2026-11-30); nothing new is collected in this build.
 
 **If the Swift fails to compile**, the likely spot is the `sysctlbyname`
-call in `FredCoresModule.swift`. Note the exact error and stop. Don't ship
-a build without the module: on iOS, a missing module only falls back to 2
-threads, but the point of this build is to see the detection work.
+call in `FredCoresModule.swift`. Note the exact error and stop. Don't drop
+the module to get a build through; the point of this build is the
+detection.
 
 ## Check on an iPhone
 
@@ -77,29 +77,30 @@ Install from TestFlight over the current build, so the guides stay.
 
 1. **Fred opens set up** and answers "How do I treat a bee sting?" (a card,
    a few seconds).
-2. **The thread line.** On the Mac, open **Console.app**, pick the iPhone
-   in the sidebar, press **Start streaming**, and search for
-   `[fred] generator`. Force-quit and reopen Fred, then wait for the model
-   to load. Expect something like:
+2. **The thread line.** On the Mac, open **Console.app**, pick the iPhone in
+   the sidebar, press **Start streaming**, and search for `[fred] generator`.
+   Force-quit and reopen Fred, then wait for the model to load. Expect:
 
    ```
    [fred] generator {"nCtx":4096,"threads":2,"threadsFrom":"performance-cores","cores":{"total":6,"performance":2,"maxFreqsKHz":[]},...}
    ```
 
-   `threadsFrom: "fallback"` means the module didn't load or couldn't read
-   the count: answers still use 2 threads, but report it. If Console shows no
+   `threadsFrom: "fallback"` means the module didn't load or couldn't read the
+   count. Answers still use 2 threads, but report it. If Console shows no
    `[fred]` lines at all, skip this step and rely on step 3.
 3. **Time a written answer.** Ask "how do I make rope from plant fibers" and
    time it with a stopwatch, from tapping send to the last word. Note the
-   iPhone model. On the Nothing phone it takes about 19 s; on build 20, an
-   SE took minutes.
-4. **Ratings still send:** thumbs up on one reply.
+   iPhone model. On the Nothing phone it takes about 19 s; on build 20 an SE
+   took minutes.
+4. **"Did you mean".** Ask "which hiking boots last the longest". Expect "That
+   one isn't in my guides…" followed by "Did you mean one of these?" and 2–3
+   boot questions as buttons. Tap one: it should be asked and answered.
+5. **Ratings still send:** thumbs up on one reply.
 
 ## Then
 
-- Note the build number, the iPhone model, the `[fred] generator` line and
-  the timing in `docs/results-ios-build.md`.
-- Tell the Linux side (or comment on PR #292). If the check passed, #292
-  gets merged and #290 closes.
+- Note the build number, the iPhone model, the `[fred] generator` line, the
+  timing and the "Did you mean" result in `docs/results-ios-build.md`.
+- Comment on PR #294 that the iOS check passed; the Linux side merges it.
 - Add the build to the external tester group, so the tester with the
   6-minute answer gets it.

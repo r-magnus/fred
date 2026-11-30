@@ -986,10 +986,15 @@ async function withAskBack(
     .filter((c) => c.chunk.audience !== 'provider')
     .sort((a, b) => b.score - a.score)
     .map((c) => c.chunk.section);
-  const drafted = await draftChoices(query, history, sections, deps.backend, opts.signal);
+  // Only the earlier messages this one continues (understand.ts): asked right
+  // after a boots question, "can i keep hiking if i have the runs" got boots
+  // choices, because the model and the subject check below both saw the boots
+  // question (2026-11-30 phone check).
+  const thread = currentThread(query, history);
+  const drafted = await draftChoices(query, thread, sections, deps.backend, opts.signal);
   const kept: string[] = [];
   const checked: { text: string; subject: number; answers: boolean }[] = [];
-  const said = await Promise.all([query, ...history.slice(-1)].map((m) => queryVector(deps.backend, m)));
+  const said = await Promise.all([query, ...thread.slice(-1)].map((m) => queryVector(deps.backend, m)));
   for (const c of drafted) {
     if (kept.length >= ASK_BACK_CHOICES || opts.signal?.aborted) break;
     const v = await queryVector(deps.backend, c);

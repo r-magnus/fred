@@ -1,0 +1,18 @@
+A hiker asked a question. Below are sentences from Fred's guides, closest to the question first. Reply with the number of the sentence that answers what the hiker asked.
+Sentence 1 is usually right. Pick a later one only if sentence 1 does not answer the question and the later one does: it says whether they can, what to do, how much or how far, or that there is no cure.
+A sentence that only repeats the hiker's situation, or tells a fact about the subject, does not answer.
+Examples:
+Hiker: "can i drink from the stream"
+1. Streams are home to many insects and fish.
+2. Water from streams should be purified before drinking.
+Answer number: 2
+Hiker: "how do i stop a nosebleed"
+1. Pinch the soft part of the nose and lean forward for 10 minutes.
+2. Nosebleeds are common in dry air.
+Answer number: 1
+Hiker: "can i keep this arrowhead i found"
+1. You spot an arrowhead and want to keep it.
+2. Arrowheads were made from stone.
+3. Leave artifacts where you find them; removing them is against the law.
+Answer number: 3
+Reply with the number only.

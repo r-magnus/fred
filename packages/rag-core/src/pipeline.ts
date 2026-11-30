@@ -24,6 +24,9 @@ import { cosineInt8, dequantizeInt8 } from './score.ts';
 import { exposureConditions, withExposures } from './exposures.ts';
 import { rankSentences } from './sentences.ts';
 import { NOT_FREDS_JOB, numberChecked, QUOTE_BAND, QUOTE_FLOOR, quoteIntro } from './grounding.ts';
+import { pickAnswering, QUOTE_PICK_BAND, QUOTE_PICK_MAX } from './quote-pick.ts';
+// Temporary (#261 research): the ranked quote candidates on stderr.
+const QUOTE_DEBUG = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.QUOTE_DEBUG === '1';
 import { route, type RoutablePack, type RouteResult } from './router.ts';
 import { buildPickParts, cardLines, matchCardLines, parseCard, pickChoice, readPick, renderCard, renderCardSteps } from './card-answer.ts';
 import { STATE_NAMES } from './states.ts';
@@ -211,6 +214,8 @@ export interface AskOptions {
   readonly guards?: boolean;
   /** #23: quote the closest sentence for a search under the gate (UNDER_GATE_QUOTE_FLOOR). Default on; off only to measure. */
   readonly quoteUnderGate?: boolean;
+  /** #261 research, off by default: the model picks which close sentence answers (lost to the closest sentence, docs/results-261-quotes.md). */
+  readonly quotePick?: boolean;
   /** #23: with no danger sign, try that sentence before the watch reply of a message read as urgent. Default on; off only to measure. */
   readonly quoteBeforeWatch?: boolean;
   /** #23: a field card in place of the model's decline (CLOSEST_CARD_FLOOR). Default on; off only to measure. */
@@ -1433,12 +1438,30 @@ async function askCore(
     if (!passages.some((p) => p.rows !== undefined)) return undefined;
     const ranked = rankSentences(await queryVector(backend, query), passages);
     const best = ranked[0];
+    if (QUOTE_DEBUG) {
+      console.error(`QUOTE floor=${floor} q=${query}`);
+      for (const r of ranked.slice(0, 12)) console.error(`  ${r.similarity.toFixed(3)} [${r.chunkId}] ${r.text.slice(0, 220).replace(/\n/g, ' ')}`);
+    }
     if (best === undefined || best.similarity < floor) return undefined;
     // The same sentence often sits on two pages ("pick them up if possible so
     // they don't panic and run", three mountain-lion pages): quote it once.
     const norm = (t: string): string => t.toLowerCase().replace(/[^a-z0-9]+/g, '');
     const picked: { text: string; chunkId: string }[] = [];
+    // #261: the model picks the sentence that answers from the closest few;
+    // shown alone, still verbatim. Any other reply keeps the closest, as before.
+    if (opts.quotePick === true) {
+      const offered: { text: string; chunkId: string }[] = [];
+      for (const r of ranked) {
+        if (r.similarity < best.similarity - QUOTE_PICK_BAND || offered.length === QUOTE_PICK_MAX) break;
+        if (offered.some((p) => norm(p.text).includes(norm(r.text)) || norm(r.text).includes(norm(p.text)))) continue;
+        offered.push({ text: r.text, chunkId: r.chunkId });
+      }
+      const i = await pickAnswering(query, offered.map((o) => o.text), backend, opts.signal);
+      if (QUOTE_DEBUG) console.error(`  PICK ${i === undefined ? '-' : i + 1} of ${offered.length} OFFERED ${JSON.stringify({ q: query, offered: offered.map((o) => o.text) })}`);
+      if (i !== undefined && i > 0) picked.push(offered[i]!);
+    }
     for (const r of ranked) {
+      if (picked.length > 0) break;
       if (r.similarity < Math.max(floor, best.similarity - QUOTE_BAND) || picked.length === 2) break;
       if (picked.some((p) => norm(p.text).includes(norm(r.text)) || norm(r.text).includes(norm(p.text)))) continue;
       picked.push({ text: r.text, chunkId: r.chunkId });

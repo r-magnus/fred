@@ -1,0 +1,3 @@
+You check whether a sentence from Fred's guides answers a hiker's question. It answers if it tells them what they asked: whether they can or should, what to do, how much, how far or how long, or that there is no cure or no way.
+It does not answer if it only repeats the hiker's situation, is about something else, or tells a fact about the subject without answering what was asked.
+Reply yes or no.

@@ -275,6 +275,12 @@ const ANSWER_MODEL = process.env.ANSWER_MODEL;
 const ANSWER_THINKING = Number(process.env.ANSWER_THINKING ?? 0);
 const ANSWER_LOG = process.env.ANSWER_LOG;
 const ANSWER_GPU = process.env.ANSWER_GPU === '1';
+// THREADS=n (research only, #290): every model context runs on n CPU threads,
+// as on a phone. The count changes greedy wording (2 vs 8 threads rewrote 3 of
+// 4 test answers), so an iPhone-like run (THREADS=2) compares only with runs
+// at the same count. Unset: node-llama-cpp's own choice, as in every run so far.
+const THREADS = process.env.THREADS === undefined ? undefined : Number(process.env.THREADS);
+const threadOpt = THREADS === undefined ? {} : { threads: THREADS };
 const isAnswerCall = (user: string): boolean => /\nANSWER:$/.test(user);
 
 function samplingFor(genOpts: GenerateOptions, thinking = THINKING_BUDGET) {
@@ -317,7 +323,7 @@ export async function createNodeBackend(opts: NodeBackendOptions): Promise<Infer
   const llama = await getLlama(ANSWER_GPU ? { gpu: 'cuda' } : undefined);
   const cpuOnly = ANSWER_GPU ? { gpuLayers: 0 } : {};
   const embedModel: LlamaModel = await llama.loadModel({ modelPath: opts.embedModelPath ?? embedModelPathFor(opts.embedModelId), ...cpuOnly });
-  const embedCtx = await embedModel.createEmbeddingContext();
+  const embedCtx = await embedModel.createEmbeddingContext(threadOpt);
 
   let genModel: LlamaModel | null = null;
   let genCtx: LlamaContext | null = null;
@@ -327,14 +333,14 @@ export async function createNodeBackend(opts: NodeBackendOptions): Promise<Infer
     // ("No sequences left") even though every sequence is disposed per call, so
     // the pool is sized explicitly. Generation is greedy at temperature 0, so
     // this changes capacity only, never output.
-    genCtx = await genModel.createContext({ contextSize: 4096, sequences: 4 });
+    genCtx = await genModel.createContext({ contextSize: 4096, sequences: 4, ...threadOpt });
   }
   let ansModel: LlamaModel | null = null;
   let ansCtx: LlamaContext | null = null;
   if (ANSWER_MODEL !== undefined && genModel !== null) {
     ansModel = await llama.loadModel({ modelPath: ANSWER_MODEL, ...(ANSWER_GPU ? { gpuLayers: 'max' as const } : {}) });
     // Reasoning plus a long prompt does not fit 4096.
-    ansCtx = await ansModel.createContext({ contextSize: 8192, sequences: 1 });
+    ansCtx = await ansModel.createContext({ contextSize: 8192, sequences: 1, ...threadOpt });
     console.log(`[answer-model] ${ANSWER_MODEL.split('/').pop()} thinking=${ANSWER_THINKING}`);
   }
 

@@ -10,3 +10,5 @@ export type {
 export { lonLatToWorld, worldToLonLat, metersPerUnit } from './tiles.ts';
 export { checkSpots, CHECK_EVERY_M, CHECK_GAP_M, CHECK_RISE_M } from './check-spots.ts';
 export type { CheckSpot, TrackPoint } from './check-spots.ts';
+export { lowGround, LOW_GROUND_M, LOW_GROUND_RADIUS_M } from './low-ground.ts';
+export type { LowGround } from './low-ground.ts';

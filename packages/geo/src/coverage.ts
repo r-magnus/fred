@@ -12,7 +12,7 @@
  * dependencies — chosen deliberately after the onnxruntime autolinking bug cost
  * this project several days (`docs/results-m3.md`).
  */
-import { cellToParent, gridDisk, greatCircleDistance, cellToLatLng, UNITS } from 'h3-js';
+import { cellToChildPos, cellToParent, gridDisk, greatCircleDistance, cellToLatLng, UNITS } from 'h3-js';
 import type { CoveragePack } from './coverage-codec.ts';
 
 /** H3 resolution B-KR3 stores and searches at. ~5.16 km², ~1.2 km edge. */
@@ -26,18 +26,41 @@ export const COVERAGE_RES = 7;
 export type CoverageIndex = ReadonlySet<string>;
 
 /**
+ * How many of a res-7 cell's 49 res-9 children carriers must claim before the
+ * cell counts as covered: most of them (#296).
+ *
+ * Counting a cell covered when *any* child was claimed called 96% of California
+ * covered where the carriers' own res-9 claims add up to 86%, and the extra
+ * ground was mostly dead (a tower in sight at 14% of those points against 60%
+ * where carriers claim). It sent people walking for signal to the thin edge of
+ * a carrier's model. A majority keeps 99.88% of the places phones measured
+ * signal (Ookla, a year of tests) while giving dead zones back to the map.
+ */
+export const COVERAGE_MIN_CHILDREN = 25;
+
+/**
  * Collapse source cells to the storage resolution.
  *
- * The FCC publishes res 9. Truncation is exact in H3 — a child has exactly one
- * parent — so this is aggregation, not resampling, and a res-7 cell is marked
- * covered when *any* res-9 child under it is. That is deliberately optimistic
- * in the same direction the source data already leans, which is why callers
- * must present this as "carriers report coverage here", never as "you will have
+ * The FCC publishes res 9. Truncation is exact in H3 (a child has exactly one
+ * parent), so this is aggregation, not resampling. A res-7 cell is kept when
+ * at least `minChildren` distinct res-9 children under it are claimed. The
+ * source is still carriers' own propagation models, which is why callers must
+ * present this as "carriers report coverage here", never as "you will have
  * signal here".
  */
-export function toCoverageIndex(sourceCells: Iterable<string>): CoverageIndex {
+export function toCoverageIndex(
+  sourceCells: Iterable<string>,
+  minChildren = COVERAGE_MIN_CHILDREN,
+): CoverageIndex {
+  const kids = new Map<string, Set<number>>();
+  for (const c of sourceCells) {
+    const p = cellToParent(c, COVERAGE_RES);
+    let s = kids.get(p);
+    if (s === undefined) kids.set(p, s = new Set());
+    s.add(cellToChildPos(c, COVERAGE_RES));
+  }
   const out = new Set<string>();
-  for (const c of sourceCells) out.add(cellToParent(c, COVERAGE_RES));
+  for (const [p, s] of kids) if (s.size >= minChildren) out.add(p);
   return out;
 }
 

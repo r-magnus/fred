@@ -14,7 +14,7 @@ import { distanceMeters } from '@fred/geo';
 import { CalmLoader } from './calm-loader.tsx';
 import { radius, useThemed, type Palette } from './theme.tsx';
 import {
-  ALWAYS_CAVEAT, MOVE_PIN_HINT, ROUTE_HEADLINE, SIGNAL_SOURCE, SIGNAL_TITLE, STAY_PUT, climbWords, distanceWords, failureStep, failureWords, progressLine, routeWarnings, timeWords, trailNames, warningTags,
+  ALWAYS_CAVEAT, MOVE_PIN_HINT, ROUTE_HEADLINE, SIGNAL_SOURCE, SIGNAL_TITLE, STAY_PUT, checkSpotWords, climbWords, distanceWords, failureStep, failureWords, progressLine, routeWarnings, timeWords, trailNames, warningTags,
   type RouteProgress,
 } from './route-view.ts';
 import type { RouteState } from './use-route.ts';
@@ -127,6 +127,7 @@ export function RouteCard({ state, fix, onRoute, onClear, onStart, onLocate, onG
   const climb = climbWords(route);
   const names = trailNames(route);
   const tags = warningTags(route);
+  const checks = signal ? checkSpotWords(route) : null;
   // "3–4½ h · 8.5 km · ↑780 m": time first, the number a walker plans by.
   // Each part kept whole, so a narrow screen wraps between parts.
   const whole = (part: string): string => part.replace(/ /g, '\u00A0');
@@ -140,6 +141,7 @@ export function RouteCard({ state, fix, onRoute, onClear, onStart, onLocate, onG
       {stayPut}
       {head(names.length > 0 ? `${signal ? 'Rough route to signal' : 'Rough route'} · ${names[0]}` : signal ? SIGNAL_TITLE : ROUTE_HEADLINE, 'Clear route')}
       <Text style={styles.numbers} accessibilityLabel={spoken}>{numbers}</Text>
+      {checks !== null && <Text style={styles.text}>{checks}</Text>}
       {tags.length > 0 && (
         <View style={styles.warn}>
           <Text style={styles.warnText}><Text style={styles.warnTitle}>Take care: </Text>{tags.join(' · ')}</Text>

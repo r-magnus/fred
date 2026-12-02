@@ -28,7 +28,7 @@ import { CalmLoader } from './calm-loader.tsx';
 import { useReduceMotion } from './motion.ts';
 import { RouteLayers } from './route-layer.tsx';
 import { NavCard, RouteCard } from './route-card.tsx';
-import { PIN_HINT, SIGNAL_HEADLINE, STAY_PUT, distanceWords, routeBounds, routeProgress, timeWords, type RouteProgress } from './route-view.ts';
+import { PIN_HINT, SIGNAL_HEADLINE, STAY_PUT, checkSpotWords, distanceWords, routeBounds, routeProgress, timeWords, type RouteProgress } from './route-view.ts';
 import { useFollow } from './use-follow.ts';
 import { useRoute, type LngLat, type RouteState } from './use-route.ts';
 import { radius, useThemed, type Palette } from './theme.tsx';
@@ -917,6 +917,8 @@ export function MapPreview(
     if (b !== null) camera.current?.fitBounds(b, { padding: { top: 24, right: 24, bottom: 24, left: 24 }, duration: 0 });
   }, [ready]);
   const routeLine = ready === null ? null : `${SIGNAL_HEADLINE}: ${distanceWords(ready.meters)} · ${timeWords(ready.seconds)}.`;
+  // #297: the dots on the line are where to check for bars on the way.
+  const checksLine = ready === null ? null : checkSpotWords(ready);
   const onMap = useMemo(() => whereOnMap(fix), [fix]);
   const within = fix === null ? '' : `within ${fix.accuracyMeters === null ? '?' : Math.round(fix.accuracyMeters)} m`;
   const caption = coverage !== null ? coverage.advice
@@ -937,6 +939,7 @@ export function MapPreview(
           keeps only its headline: its "nearest coverage" is the route. */}
       {routeLine !== null && <Text style={styles.previewStay}>{STAY_PUT}</Text>}
       {routeLine !== null && <Text style={styles.previewRoute}>{routeLine}</Text>}
+      {checksLine !== null && <Text style={styles.previewCaption}>{checksLine}</Text>}
       {/* #77: left out when Fred's reply above has already said it. */}
       {quiet && coverage !== null ? null
         : <Text style={styles.previewCaption}>{routeLine !== null && coverage !== null ? splitAdvice(caption).head : caption}</Text>}

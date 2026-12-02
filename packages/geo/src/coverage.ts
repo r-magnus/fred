@@ -12,7 +12,7 @@
  * dependencies — chosen deliberately after the onnxruntime autolinking bug cost
  * this project several days (`docs/results-m3.md`).
  */
-import { cellToChildPos, cellToParent, gridDisk, greatCircleDistance, cellToLatLng, UNITS } from 'h3-js';
+import { cellToChildPos, cellToChildren, cellToParent, gridDisk, greatCircleDistance, cellToLatLng, UNITS } from 'h3-js';
 import type { CoveragePack } from './coverage-codec.ts';
 
 /** H3 resolution B-KR3 stores and searches at. ~5.16 km², ~1.2 km edge. */
@@ -62,6 +62,37 @@ export function toCoverageIndex(
   const out = new Set<string>();
   for (const [p, s] of kids) if (s.size >= minChildren) out.add(p);
   return out;
+}
+
+/** Res-9 children per res-7 cell. */
+const CHILDREN = 49;
+
+/**
+ * Whether `claimed` res-9 children make most of a res-7 cell: of the whole
+ * cell, or, given `inArea`, of the part of it inside the area.
+ *
+ * A state's FCC files only describe the state, so a cell cut by a state line
+ * or a coast can never have 25 of 49 children claimed there, even where every
+ * carrier covers all of the land (Washington DC lost 15 of its 49 cells, all
+ * on its edge). Counting only children whose centres fall inside the state's
+ * outline measures "most of it" against the ground that could be claimed.
+ * The outline is low-resolution, so claims outside it still count, and the
+ * count is never below the claims.
+ */
+export function mostlyClaimed(
+  parent: string,
+  claimed: number,
+  inArea?: (latitude: number, longitude: number) => boolean,
+  minChildren = COVERAGE_MIN_CHILDREN,
+): boolean {
+  if (claimed >= minChildren) return true;
+  if (inArea === undefined || claimed === 0) return false;
+  let inside = 0;
+  for (const c of cellToChildren(parent, 9)) {
+    const [lat, lng] = cellToLatLng(c);
+    if (inArea(lat, lng)) inside++;
+  }
+  return claimed * CHILDREN >= minChildren * Math.max(inside, claimed);
 }
 
 export interface NearestCoverage {

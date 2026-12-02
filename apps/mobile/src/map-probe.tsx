@@ -17,6 +17,8 @@ import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { circleRing } from '@fred/geo';
 import type { CoveragePack } from '@fred/geo/coverage';
 import { loadCoverage, coverageNear, carrierName, type CoverageView } from './coverage-layer.ts';
+import { lowGroundAt } from './route-source.ts';
+import type { LowGround } from '@fred/geo/route';
 import { loadCarrier, saveCarrier, forgetCarrier, type CarrierChoice } from './carrier.ts';
 import type { LocationFix } from './location.ts';
 import { MapDownloads } from './map-downloads-panel.tsx';
@@ -181,10 +183,21 @@ function useCoverage(fix: LocationFix | null, reload = 0) {
     return () => { live = false; };
   }, [packState, reload]);
   useEffect(() => { void loadCarrier().then(setCarrier); }, []);
+  // Low ground (B-KR2): read from the contours once per ~100 m moved, not per fix.
+  const [low, setLow] = useState<{ key: string; value: LowGround | null } | null>(null);
+  const lowKey = fix === null ? null : `${fix.latitude.toFixed(3)},${fix.longitude.toFixed(3)}`;
+  useEffect(() => {
+    if (fix === null || lowKey === null) return;
+    let live = true;
+    void lowGroundAt(fix.latitude, fix.longitude).then((value) => { if (live) setLow({ key: lowKey, value }); });
+    return () => { live = false; };
+    // Keyed on lowKey on purpose: every fix would reread the contours.
+  }, [lowKey]);
+  const lowHere = low !== null && low.key === lowKey ? low.value : null;
   const coverage = useMemo(() =>
     fix === null || fix.state === null || pack === null || carrier === null ? null
-      : coverageNear(fix.latitude, fix.longitude, fix.state, pack, carrier.id),
-  [fix, pack, carrier]);
+      : coverageNear(fix.latitude, fix.longitude, fix.state, pack, carrier.id, undefined, lowHere),
+  [fix, pack, carrier, lowHere]);
   const reloadCarrier = (): void => { void loadCarrier().then(setCarrier); };
   return { pack, carrier, coverage, reloadCarrier };
 }

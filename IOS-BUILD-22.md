@@ -11,7 +11,7 @@ number either way. The version stays **0.2.0**.
 
 ## What to build
 
-**Branch `release-0.2.0-7`** (PR to come; the code is `ed9c3c9`, and the
+**Branch `release-0.2.0-7`** (PR #304; the code is `ed9c3c9`, and the
 commits after it only add notes). Android 0.2.0-7 is built from `ed9c3c9`.
 
 ```sh

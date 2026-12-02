@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { latLngToCell, gridDisk, cellToParent } from 'h3-js';
+import { latLngToCell, gridDisk, cellToParent, cellToChildren, cellToLatLng } from 'h3-js';
 import {
-  COVERAGE_RES, toCoverageIndex, nearestCoverage, describeBearing,
+  COVERAGE_RES, COVERAGE_MIN_CHILDREN, mostlyClaimed, toCoverageIndex, nearestCoverage, describeBearing,
   zoneOf, zonesNear, anyCarrier, carrierCells, type CoveragePack,
 } from '../src/coverage-entry.ts';
 
@@ -13,10 +13,39 @@ const HOME = latLngToCell(37.8651, -119.5383, COVERAGE_RES);
 test('source cells collapse to their res-7 parents', () => {
   // The FCC publishes res 9; storage and search happen at res 7.
   const res9 = gridDisk(latLngToCell(37.8651, -119.5383, 9), 1);
-  const idx = toCoverageIndex(res9);
+  const idx = toCoverageIndex(res9, 1);
+  assert.ok(idx.size > 0);
   for (const c of idx) assert.equal(cellToParent(c, COVERAGE_RES), c);
   // Seven neighbouring res-9 cells sit under far fewer res-7 parents.
   assert.ok(idx.size < res9.length);
+});
+
+test('a cell counts as covered only when most of its children are claimed (#296)', () => {
+  const kids = cellToChildren(HOME, 9);
+  assert.equal(kids.length, 49);
+  assert.equal(COVERAGE_MIN_CHILDREN, 25);
+  assert.deepEqual([...toCoverageIndex(kids.slice(0, 25))], [HOME]);
+  assert.equal(toCoverageIndex(kids.slice(0, 24)).size, 0);
+  // One child named twice is still one child: a thin edge stays thin.
+  assert.equal(toCoverageIndex([...kids.slice(0, 24), kids[0]!]).size, 0);
+  assert.deepEqual([...toCoverageIndex(kids)], [HOME]);
+});
+
+test('a cell cut by a state line is judged on its in-state part', () => {
+  // The state line runs through HOME's centre: only the western children are in the state.
+  const [, lng0] = cellToLatLng(HOME);
+  const west = (_lat: number, lng: number): boolean => lng < lng0;
+  const inside = cellToChildren(HOME, 9).filter((c) => west(...cellToLatLng(c)));
+  assert.ok(inside.length > 10 && inside.length < COVERAGE_MIN_CHILDREN, `${inside.length}`);
+  // Every in-state child claimed: covered, though under 25 of 49.
+  assert.equal(mostlyClaimed(HOME, inside.length), false);
+  assert.equal(mostlyClaimed(HOME, inside.length, west), true);
+  // A third of the in-state part: still thin.
+  assert.equal(mostlyClaimed(HOME, Math.floor(inside.length / 3), west), false);
+  // Nothing claimed is never covered; inland, the plain majority stands.
+  assert.equal(mostlyClaimed(HOME, 0, west), false);
+  assert.equal(mostlyClaimed(HOME, 25, () => true), true);
+  assert.equal(mostlyClaimed(HOME, 24, () => true), false);
 });
 
 test('a covered origin needs no walk at all', () => {

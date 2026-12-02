@@ -7,11 +7,14 @@
  * warning colour Ryan asked for. Dashes as well as colour, so the difference
  * survives colour blindness and sunlight. Both lines sit on a pale halo, so
  * they read over forest, rock and water alike.
+ *
+ * On a route to signal, the spots to stop and check for bars (#297) are pale
+ * dots ringed in the route's colour: on the line, quieter than the pin.
  */
 
 import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
 import { StyleSheet, View } from 'react-native';
-import { routeGeoJSON } from './route-view.ts';
+import { checkSpotsGeoJSON, routeGeoJSON } from './route-view.ts';
 import type { RouteState } from './use-route.ts';
 
 export const ROUTE_COLOURS = {
@@ -23,6 +26,8 @@ export function RouteLayers({ state, night }: { state: RouteState; night: boolea
   if (state.kind === 'none') return null;
   const c = night ? ROUTE_COLOURS.night : ROUTE_COLOURS.day;
   const line = state.kind === 'ready' ? routeGeoJSON(state.route) : null;
+  const checks = state.kind === 'ready' && state.purpose === 'signal' && state.route.checkSpots.length > 0
+    ? checkSpotsGeoJSON(state.route) : null;
   return (
     <>
       {line !== null && (
@@ -36,6 +41,17 @@ export function RouteLayers({ state, night }: { state: RouteState; night: boolea
           <Layer id="route-unsure" type="line" filter={['==', ['get', 'sure'], false]}
             layout={{ 'line-cap': 'butt', 'line-join': 'round' }}
             paint={{ 'line-color': c.unsure, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 6], 'line-dasharray': [1.6, 1.1] }} />
+        </GeoJSONSource>
+      )}
+      {checks !== null && (
+        <GeoJSONSource id="route-checks" data={checks as unknown as GeoJSON.FeatureCollection}>
+          <Layer id="route-check" type="circle"
+            paint={{
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 15, 8],
+              'circle-color': c.halo,
+              'circle-stroke-color': c.sure,
+              'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 3],
+            }} />
         </GeoJSONSource>
       )}
       {/* A classic map pin (2026-11-16, Ryan): a teardrop standing on its

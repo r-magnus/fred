@@ -40,6 +40,22 @@ export function routeGeoJSON(route: Route): RouteGeoJSON {
   };
 }
 
+/** The check spots as map points (#297), for routes to signal. */
+export function checkSpotsGeoJSON(route: Route): {
+  readonly type: 'FeatureCollection';
+  readonly features: ReadonlyArray<{
+    readonly type: 'Feature'; readonly properties: { readonly kind: 'high' | 'interval' };
+    readonly geometry: { readonly type: 'Point'; readonly coordinates: readonly [number, number] };
+  }>;
+} {
+  return {
+    type: 'FeatureCollection',
+    features: route.checkSpots.map((c) => ({
+      type: 'Feature', properties: { kind: c.kind }, geometry: { type: 'Point', coordinates: [c.lon, c.lat] },
+    })),
+  };
+}
+
 /** [west, south, east, north] around the whole route, for fitting the camera. */
 export function routeBounds(route: Route): [number, number, number, number] | null {
   let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
@@ -110,6 +126,18 @@ export const SIGNAL_HEADLINE = 'Route to signal';
 export const SIGNAL_TITLE = 'Rough route to signal';
 export const STAY_PUT = 'If people know where you are, staying put is often safest.';
 export const SIGNAL_SOURCE = 'The signal there is what carriers report, not a promise of bars.';
+
+/**
+ * The line under a route to signal (#297): signal often shows up before the
+ * pin, so the hiker checks at the marked high points and every 2 km and can
+ * stop as soon as there are bars. Null when the route has no spots (the pin is
+ * the only check).
+ */
+export function checkSpotWords(route: Route): string | null {
+  const n = route.checkSpots.length;
+  if (n === 0) return null;
+  return `Check for bars at the ${n === 1 ? 'marked spot' : `${n} marked spots`}. Signal often comes before the pin.`;
+}
 
 /**
  * Said under every route, never behind a tap. One sentence since the

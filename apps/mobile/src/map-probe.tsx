@@ -17,6 +17,8 @@ import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { circleRing } from '@fred/geo';
 import type { CoveragePack } from '@fred/geo/coverage';
 import { loadCoverage, coverageNear, carrierName, type CoverageView } from './coverage-layer.ts';
+import { lowGroundAt } from './route-source.ts';
+import type { LowGround } from '@fred/geo/route';
 import { loadCarrier, saveCarrier, forgetCarrier, type CarrierChoice } from './carrier.ts';
 import type { LocationFix } from './location.ts';
 import { MapDownloads } from './map-downloads-panel.tsx';
@@ -28,7 +30,7 @@ import { CalmLoader } from './calm-loader.tsx';
 import { useReduceMotion } from './motion.ts';
 import { RouteLayers } from './route-layer.tsx';
 import { NavCard, RouteCard } from './route-card.tsx';
-import { PIN_HINT, SIGNAL_HEADLINE, STAY_PUT, distanceWords, routeBounds, routeProgress, timeWords, type RouteProgress } from './route-view.ts';
+import { PIN_HINT, SIGNAL_HEADLINE, STAY_PUT, checkSpotWords, distanceWords, routeBounds, routeProgress, timeWords, type RouteProgress } from './route-view.ts';
 import { useFollow } from './use-follow.ts';
 import { useRoute, type LngLat, type RouteState } from './use-route.ts';
 import { radius, useThemed, type Palette } from './theme.tsx';
@@ -181,10 +183,21 @@ function useCoverage(fix: LocationFix | null, reload = 0) {
     return () => { live = false; };
   }, [packState, reload]);
   useEffect(() => { void loadCarrier().then(setCarrier); }, []);
+  // Low ground (B-KR2): read from the contours once per ~100 m moved, not per fix.
+  const [low, setLow] = useState<{ key: string; value: LowGround | null } | null>(null);
+  const lowKey = fix === null ? null : `${fix.latitude.toFixed(3)},${fix.longitude.toFixed(3)}`;
+  useEffect(() => {
+    if (fix === null || lowKey === null) return;
+    let live = true;
+    void lowGroundAt(fix.latitude, fix.longitude).then((value) => { if (live) setLow({ key: lowKey, value }); });
+    return () => { live = false; };
+    // Keyed on lowKey on purpose: every fix would reread the contours.
+  }, [lowKey]);
+  const lowHere = low !== null && low.key === lowKey ? low.value : null;
   const coverage = useMemo(() =>
     fix === null || fix.state === null || pack === null || carrier === null ? null
-      : coverageNear(fix.latitude, fix.longitude, fix.state, pack, carrier.id),
-  [fix, pack, carrier]);
+      : coverageNear(fix.latitude, fix.longitude, fix.state, pack, carrier.id, undefined, lowHere),
+  [fix, pack, carrier, lowHere]);
   const reloadCarrier = (): void => { void loadCarrier().then(setCarrier); };
   return { pack, carrier, coverage, reloadCarrier };
 }
@@ -917,6 +930,8 @@ export function MapPreview(
     if (b !== null) camera.current?.fitBounds(b, { padding: { top: 24, right: 24, bottom: 24, left: 24 }, duration: 0 });
   }, [ready]);
   const routeLine = ready === null ? null : `${SIGNAL_HEADLINE}: ${distanceWords(ready.meters)} · ${timeWords(ready.seconds)}.`;
+  // #297: the dots on the line are where to check for bars on the way.
+  const checksLine = ready === null ? null : checkSpotWords(ready);
   const onMap = useMemo(() => whereOnMap(fix), [fix]);
   const within = fix === null ? '' : `within ${fix.accuracyMeters === null ? '?' : Math.round(fix.accuracyMeters)} m`;
   const caption = coverage !== null ? coverage.advice
@@ -937,6 +952,7 @@ export function MapPreview(
           keeps only its headline: its "nearest coverage" is the route. */}
       {routeLine !== null && <Text style={styles.previewStay}>{STAY_PUT}</Text>}
       {routeLine !== null && <Text style={styles.previewRoute}>{routeLine}</Text>}
+      {checksLine !== null && <Text style={styles.previewCaption}>{checksLine}</Text>}
       {/* #77: left out when Fred's reply above has already said it. */}
       {quiet && coverage !== null ? null
         : <Text style={styles.previewCaption}>{routeLine !== null && coverage !== null ? splitAdvice(caption).head : caption}</Text>}

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Route, RouteStretch } from '@fred/geo/route';
 import {
-  ALWAYS_CAVEAT, climbWords, failureStep, warningTags, distanceWords, failureWords, routeBounds, routeGeoJSON, routeWarnings, timeWords, trailNames,
+  ALWAYS_CAVEAT, checkSpotWords, checkSpotsGeoJSON, climbWords, failureStep, warningTags, distanceWords, failureWords, routeBounds, routeGeoJSON, routeWarnings, timeWords, trailNames,
 } from '../src/route-view.ts';
 
 const stretch = (over: Partial<RouteStretch>): RouteStretch => ({
@@ -20,6 +20,7 @@ const route = (stretches: RouteStretch[], over: Partial<Route> = {}): Route => (
   straightMeters: 1000,
   notes: [...new Set(stretches.flatMap((s) => s.notes))],
   hasElevation: true,
+  checkSpots: [],
   ...over,
 });
 
@@ -142,4 +143,19 @@ test('the route to signal leads with the stay-put advice Ryan approved', async (
   // Coverage is the carriers' own claim, never a promise.
   assert.match(SIGNAL_SOURCE, /carriers report/);
   assert.doesNotMatch(SIGNAL_SOURCE, /you will have/i);
+});
+
+test('a route to signal says where to check for bars (#297)', () => {
+  const spots = [
+    { lon: -119.55, lat: 37.73, meters: 2000, kind: 'interval' as const },
+    { lon: -119.54, lat: 37.74, meters: 2600, kind: 'high' as const },
+  ];
+  assert.equal(checkSpotWords(route([stretch({})])), null);
+  assert.equal(checkSpotWords(route([stretch({})], { checkSpots: spots.slice(0, 1) })),
+    'Check for bars at the marked spot. Signal often comes before the pin.');
+  assert.equal(checkSpotWords(route([stretch({})], { checkSpots: spots })),
+    'Check for bars at the 2 marked spots. Signal often comes before the pin.');
+  const g = checkSpotsGeoJSON(route([stretch({})], { checkSpots: spots }));
+  assert.deepEqual(g.features.map((f) => [f.properties.kind, f.geometry.coordinates]),
+    [['interval', [-119.55, 37.73]], ['high', [-119.54, 37.74]]]);
 });

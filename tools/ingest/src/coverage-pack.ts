@@ -27,7 +27,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { cellToChildPos, cellToParent } from 'h3-js';
-import { COVERAGE_MIN_CHILDREN, COVERAGE_RES, encodePack, type CoveragePack } from '@fred/geo/coverage';
+import { COVERAGE_MIN_CHILDREN, COVERAGE_RES, encodePack, mostlyClaimed, type CoveragePack } from '@fred/geo/coverage';
 
 /** Per provider: res-7 parent -> positions (0-48) of its claimed res-9 children. */
 export type ChildClaims = Map<string, Map<string, Set<number>>>;
@@ -115,7 +115,8 @@ with z.open(n) as f: shutil.copyfileobj(f,sys.stdout.buffer,1<<22)`, zipPath],
 /**
  * Merge files into one pack. Several files can carry one provider (a national
  * file and a state file, say); their claimed children are unioned before the
- * majority rule is applied. `names` labels ids; `minChildren` is for tests.
+ * majority rule is applied. `names` labels ids; `minChildren` is for tests;
+ * `inArea` (the state's outline) makes edge cells count only their in-state part.
  */
 export async function buildPack(
   zips: readonly string[],
@@ -123,6 +124,7 @@ export async function buildPack(
   names: Readonly<Record<string, string>> = {},
   log: (line: string) => void = () => {},
   minChildren = COVERAGE_MIN_CHILDREN,
+  inArea?: (latitude: number, longitude: number) => boolean,
 ): Promise<{ pack: CoveragePack; bytes: Uint8Array }> {
   const all: ChildClaims = new Map();
   for (const z of zips) {
@@ -139,7 +141,7 @@ export async function buildPack(
   // Sorted by id, so the same inputs always produce the same bytes.
   const carriers = [...all].sort(([a], [b]) => a.localeCompare(b)).map(([id, parents]) => ({
     id, name: names[id] ?? id,
-    cells: new Set([...parents].filter(([, kids]) => kids.size >= minChildren).map(([p]) => p)),
+    cells: new Set([...parents].filter(([p, kids]) => mostlyClaimed(p, kids.size, inArea, minChildren)).map(([p]) => p)),
   }));
   const pack = { asOf, carriers };
   return { pack, bytes: gzipSync(encodePack(pack), { level: 9 }) };

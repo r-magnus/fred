@@ -132,8 +132,9 @@ export function coverageNear(
     advice = 'A carrier reports coverage here. Set your carrier to see its gaps.';
   }
   // The map cell is ~5 km²; the ridge above has bars, the valley floor often
-  // has none. Only said where coverage is reported: elsewhere it is no news.
-  const patchy = here === 'covered' && low !== null && low.low;
+  // has none. Said wherever some carrier reports coverage, the carrier gap
+  // included: its "911 may still connect" rests on the same towers.
+  const patchy = here !== 'no-service' && low !== null && low.low;
   if (patchy) advice += ` ${PATCHY}`;
   return {
     carrierGap: shape(zones.carrierGap),

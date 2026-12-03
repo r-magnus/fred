@@ -126,15 +126,6 @@ If Ryan remembers losing signal anywhere on these roads, most likely on the
 Highway 154 pass, that is a real finding against the map: the map says the
 whole pass is covered.
 
-## What is still owed on #20
-
-1. **B-KR2:** ask a few location questions with WiFi off, anywhere outdoors.
-   This does not need a road trip.
-2. **B-KR3:** a visit to somewhere the map shades as "no service" or
-   "carrier gap", noting real signal bars on the way in and out.
-3. **Optional:** a map screenshot at a known spot, and fifteen minutes of
-   recording in airplane mode.
-
 ## How the numbers were made
 
 The raw tracks are **not in this repo**; they hold real coordinates. They

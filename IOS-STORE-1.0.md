@@ -79,13 +79,17 @@ The point is to see what a reviewer sees.
    text says "isn't medical advice".
 4. "How do I treat a bee sting?" gets the card; a written answer works
    ("how do I make rope from plant fibers").
-5. "which hiking boots last the longest" shows "Did you mean one of these?".
+5. *(Not blocking, Ryan 2026-12-06.)* "which hiking boots last the longest"
+   should show "Did you mean one of these?", but on the simulator it didn't
+   (#308). Note what you see and carry on; the store text no longer promises
+   the buttons. The Debug-build log asked for on #307 is still wanted, when
+   there's time.
 6. The map opens from the menu.
 7. The **Files** app → On My iPhone: no Fred folder.
 8. About shows the "check with a doctor" line.
 
 Record it in `docs/results-ios-build.md` (build number, iPhone, each check).
-If a check fails, stop and comment on PR #307.
+If a check other than 5 fails, stop and comment on PR #307.
 
 ## 4 · Screenshots (iOS simulator)
 
@@ -108,7 +112,7 @@ commit, as for earlier simulator runs), run setup, then take each shot with
 |---|---|
 | `01-answer.png` | "How do I make stream water safe to drink?" with its answer and the Sources line |
 | `02-card.png` | "How do I treat a bee sting?" with the card |
-| `03-did-you-mean.png` | "which hiking boots last the longest" with the "Did you mean" buttons |
+| `03-bear.png` | "What should I do if I see a bear on the trail?" with the bear card |
 | `04-map-route.png` | The map with a route to signal and its check-for-bars spots |
 | `05-home.png` | The start screen ("Try asking…") |
 | `06-setup.png` | Setup, on the download page |

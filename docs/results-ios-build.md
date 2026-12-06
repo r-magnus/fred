@@ -399,7 +399,7 @@ iPhone 18 Pro Max simulator (iOS 27.0), placed at 37.7456, -119.5936
 | 2 · Location prompt | **Pass.** "Fred uses your location for the map, routes to signal, and your area's guides. It stays on your phone." |
 | 3 · Setup notice | **Pass.** No "beta"; "I'm still learning, and sometimes wrong"; the tick text says "isn't medical advice". |
 | 4 · Card and a written answer | **Pass.** Bee sting got the card. "how do I make rope from plant fibers" got a short written answer citing ATP 3-50.21 in about 1 min on the Mac (it says "braiden"). |
-| 5 · "Did you mean" | **Fail.** "which hiking boots last the longest" got the plain decline with no "Did you mean one of these?" and no buttons, twice. Reported on #307. |
+| 5 · "Did you mean" | **Fail, not blocking** (Ryan, #308). "which hiking boots last the longest" got the plain decline with no "Did you mean one of these?" and no buttons, twice. Reported on #307. |
 | 6 · Map from the menu | **Pass.** |
 | 7 · No Fred folder in Files | **Pass,** from the built app: `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` are absent. |
 | 8 · About | **Pass.** "He isn't medical advice: check with a doctor about anything medical, and in an emergency call for help first." |
@@ -409,8 +409,8 @@ Also seen: "where can I get signal" got a passage about radio antennas from FM
 coverage answer, which reads better.
 
 **Screenshots** (1320×2868, the 6.9-inch size) are in
-`docs/app-store/screenshots/`. `03-did-you-mean.png` is missing until check 5
-is fixed. `04-map-route.png` is an ordinary route (Upper Yosemite Fall Trail,
+`docs/app-store/screenshots/`. `03-bear.png` replaces the "Did you mean" shot
+(#308). `04-map-route.png` is an ordinary route (Upper Yosemite Fall Trail,
 Verizon set) rather than a route to signal: the simulated spot is in
 coverage, so no route to signal is offered.
 

@@ -3,7 +3,7 @@
     "name": "Fred",
     "slug": "fred",
     "owner": "fred-model-team",
-    "version": "0.2.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "newArchEnabled": true,
@@ -30,10 +30,6 @@
       "entitlements": {
         "com.apple.developer.kernel.extended-virtual-addressing": true,
         "com.apple.developer.kernel.increased-memory-limit": true
-      },
-      "infoPlist": {
-        "UIFileSharingEnabled": true,
-        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "plugins": [
@@ -46,8 +42,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Fred uses your location to pick the right local plant and animal guide. It stays on the device.",
-          "locationAlwaysAndWhenInUsePermission": "Fred uses your location to pick the right local plant and animal guide. It stays on the device."
+          "locationWhenInUsePermission": "Fred uses your location for the map, routes to signal, and your area's guides. It stays on your phone.",
+          "locationAlwaysAndWhenInUsePermission": "Fred only uses your location while he's open: for the map, routes to signal, and your area's guides. It stays on your phone.",
+          "locationAlwaysPermission": "Fred only uses your location while he's open: for the map, routes to signal, and your area's guides. It stays on your phone.",
+          "motionUsagePermission": "Fred doesn't use motion or activity data."
         }
       ],
       "@maplibre/maplibre-react-native",

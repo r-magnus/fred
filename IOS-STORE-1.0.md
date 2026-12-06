@@ -33,8 +33,8 @@ like "ITMS-91053: Missing API declaration".
   "Missing API declaration") for builds 20-22.
 - **None:** nothing to do; say so in the results.
 - **Any:** copy the API categories it lists (e.g.
-  `NSPrivacyAccessedAPICategoryFileTimestamp`) into a comment on PR #307
-  prep PR and stop. The Linux side adds them to `app.json`
+  `NSPrivacyAccessedAPICategoryFileTimestamp`) into a comment on PR #307 and
+  stop. The Linux side adds them to `app.json`
   (`ios.privacyManifests`); then continue from step 2.
 
 ## 2 · Build 1.0.0

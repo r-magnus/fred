@@ -7,9 +7,9 @@ Apple's limits; keep them under after editing.
 
 ## Name and subtitle
 
-- **Name** (30 max): `Fred: Trail First Aid`
+- **Name** (30 max): `Fred`
 - **Subtitle** (30 max): `Offline first aid & survival`
-- Second choice if the name is taken: `Fred Trail Guide`
+- Second choice if the name is taken: `Fred: Outdoor AI`
 
 ## Promotional text (170 max; can change any time without a review)
 

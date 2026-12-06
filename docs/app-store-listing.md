@@ -1,6 +1,9 @@
 # App Store listing: drafts for Ryan
 
-Drafted 2026-12-06 from `docs/plan-app-store.md` (Steps 2-3). **These are
+Drafted 2026-12-06 from `docs/plan-app-store.md` (Steps 2-3). The "Did you
+mean" buttons are left out of the description and review notes for now: they
+didn't appear on the iOS simulator (#308), and Ryan chose to submit without
+waiting for that. **These are
 drafts.** Ryan rewrites them in his own words before they go into App Store
 Connect, as with the TestFlight text. Character counts are checked against
 Apple's limits; keep them under after editing.
@@ -32,8 +35,7 @@ Apple's limits; keep them under after editing.
 > Fred's answers come from published guides: US Army and US Navy field
 > manuals, the National Park Service, the CDC, the Forest Service, Wikivoyage
 > and others. Each answer shows where it came from. When something isn't in
-> his guides, he says so instead of guessing, and offers questions he can
-> answer.
+> his guides, he says so instead of guessing.
 >
 > MAPS AND SIGNAL
 > An offline map of your state, with trails. If you need to reach someone,
@@ -123,6 +125,4 @@ Answer from what Fred actually contains. The ones that matter:
 >    picking the state's plant and animal guide. It stays on the device. Fred
 >    never uses location in the background.
 > 6. To try it: after setup, ask "How do I treat a bee sting?" or "How do I
->    make stream water safe to drink?", open the map from the menu, or ask
->    "which hiking boots last the longest" to see how Fred handles something
->    outside his guides.
+>    make stream water safe to drink?", or open the map from the menu.

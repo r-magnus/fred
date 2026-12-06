@@ -361,3 +361,22 @@ water card. Uploaded to TestFlight and approved for external testing.
 an answer, the #240 ankle follow-up, the map pass, a rating). **All passed,
 with nothing odd reported.** This was the first run on a real iPhone. Build 17
 replaces build 16 for the tester links.
+
+---
+
+## Builds 21 and 22 (2026-11-30, 2026-12-02)
+
+**Build 21** (EAS `74cd86ed`, `release-0.2.0-6` at `da976f1`, #294) was the
+first with the FredCores Swift module (#290's thread count). It built, so the
+module compiles, and was uploaded to App Store Connect. It was never checked
+on an iPhone.
+
+**Build 22** (EAS `10ea3b00`, `ed9c3c9`, the same code as Android 0.2.0-7,
+#304) was built and uploaded on 2026-12-02 (submission `bbc31f2f`). A Release
+simulator build of `ed9c3c9` launched first. Ryan put it out to testers;
+#304 is merged (`fb516a3`).
+
+**Not checked on a physical iPhone:** none was at hand. So there is no
+`[fred] generator` line or written-answer timing from a phone, and #290's
+optional iPhone timing stays open (it doesn't block the App Store release).
+If a tester times "how do I make rope from plant fibers", add it here.

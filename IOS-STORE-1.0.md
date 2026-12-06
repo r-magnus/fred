@@ -10,11 +10,11 @@ the plan; he submits in App Store Connect himself (step 6).
    If it hasn't been built yet, do that first: it's the first build of the
    new Swift module (`modules/fred-cores`), and the store build includes it.
 2. **Both PRs merged to `main`:** #304 (release 0.2.0-7) and the App Store
-   prep PR (`app-store-prep`, the one that adds this note). The Linux side
+   prep PR #307 (`app-store-prep`, the one that adds this note). The Linux side
    merges them after you report build 22 passed. Check:
 
    ```sh
-   git fetch origin && git log origin/main --oneline -15 | grep -E "#304|app-store-prep"
+   git fetch origin && git log origin/main --oneline -15 | grep -E "#304|#307"
    ```
 
    Both should show. If not, stop and ask.
@@ -33,7 +33,7 @@ like "ITMS-91053: Missing API declaration".
   "Missing API declaration") for builds 20-22.
 - **None:** nothing to do; say so in the results.
 - **Any:** copy the API categories it lists (e.g.
-  `NSPrivacyAccessedAPICategoryFileTimestamp`) into a comment on the App Store
+  `NSPrivacyAccessedAPICategoryFileTimestamp`) into a comment on PR #307
   prep PR and stop. The Linux side adds them to `app.json`
   (`ios.privacyManifests`); then continue from step 2.
 
@@ -83,7 +83,7 @@ The point is to see what a reviewer sees.
 8. About shows the "check with a doctor" line.
 
 Record it in `docs/results-ios-build.md` (build number, iPhone, each check).
-If a check fails, stop and comment on the App Store prep PR.
+If a check fails, stop and comment on PR #307.
 
 ## 4 · Screenshots (iOS simulator)
 
@@ -145,7 +145,7 @@ Commit it with the screenshots. Ryan attaches it in step 6.
 
 ## 7 · Then
 
-- Comment on the App Store prep PR: submitted, with the date.
+- Comment on PR #307: submitted, with the date.
 - Review usually takes 1-3 days. **If rejected under 1.4.1** (medical): don't
   change the app on the Mac. Copy the reviewer's message into a comment on
   the PR; the Linux side drafts the reply and any wording change with Ryan.

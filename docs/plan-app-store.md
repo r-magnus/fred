@@ -1,7 +1,9 @@
 # Plan: Fred on the App Store
 
-Written 2026-12-06 at Ryan's request, for his review before any of it is
-built. Nothing here has been changed in the app yet.
+Written 2026-12-06 at Ryan's request. Ryan approved it the same day with the
+suggested decisions (D1-D8). Step 1 is built in the `app-store-prep` PR; the
+listing drafts are `docs/app-store-listing.md`; the Mac's steps are
+`IOS-STORE-1.0.md`.
 
 **Goal:** Fred 1.0 approved and live on the US App Store, free, for iPhone.
 The README's release vision says "published to Google Play and Apple App
@@ -50,8 +52,12 @@ could change (they shouldn't: none of this touches how Fred answers).
    also uses it for the map, routes and the coverage map. Apple rejects
    purpose strings that don't cover the real use. New: "Fred uses your
    location for the map, routes to signal, and your area's guides. It stays
-   on your phone." Also remove the "Always" location string: Fred never asks
-   for background location, and a reviewer may ask why it's there.
+   on your phone." *(Changed while building, 2026-12-06:)* the "Always" and
+   motion strings can't be removed: the location library links those APIs,
+   and Apple's upload check (ITMS-90683) wants a string for each. They were
+   Expo's generic defaults ("Allow Fred to access your location"); now they
+   say what Fred really does, and that he never uses location in the
+   background.
 4. **File sharing off** (`UIFileSharingEnabled`,
    `LSSupportsOpeningDocumentsInPlace`). Left over from copying models by
    hand. They show Fred's 1.5 GB of downloads in the Files app, where they

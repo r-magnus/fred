@@ -6,18 +6,20 @@ the plan; he submits in App Store Connect himself (step 6).
 
 ## 0 · Before starting
 
-1. **Build 22 must have passed** (`IOS-BUILD-22.md` on `release-0.2.0-7`).
-   If it hasn't been built yet, do that first: it's the first build of the
-   new Swift module (`modules/fred-cores`), and the store build includes it.
-2. **Both PRs merged to `main`:** #304 (release 0.2.0-7) and the App Store
-   prep PR #307 (`app-store-prep`, the one that adds this note). The Linux side
-   merges them after you report build 22 passed. Check:
+1. **Build 22 is out** with testers (Ryan, 2026-12-06), so the new Swift
+   module (`modules/fred-cores`) compiles and #304 is merged to `main`
+   (`fb516a3`). Its check wasn't written down: **add a short build 22 entry
+   to `docs/results-ios-build.md`** (build number, iPhone, the
+   `[fred] generator` line if you have it, how long a written answer took).
+   That timing is the last thing #290 is waiting for.
+2. **The App Store prep PR #307 is merged to `main`** (`app-store-prep`, the
+   one that adds this note). Check:
 
    ```sh
-   git fetch origin && git log origin/main --oneline -15 | grep -E "#304|#307"
+   git fetch origin && git log origin/main --oneline -15 | grep -E "#307"
    ```
 
-   Both should show. If not, stop and ask.
+   If it doesn't show, stop and ask.
 3. **Ryan has App Store Connect access** that can submit (App Manager or
    Admin). If his Apple ID still isn't on the team, the account holder adds
    him first. Nothing else here needs it except step 6.
@@ -39,7 +41,7 @@ like "ITMS-91053: Missing API declaration".
 
 ## 2 · Build 1.0.0
 
-From `apps/mobile` on `main` (with both merges above):
+From `apps/mobile` on `main` (with #307 merged):
 
 ```sh
 git checkout main && git pull && git log -1 --oneline

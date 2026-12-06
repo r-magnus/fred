@@ -15,9 +15,8 @@ policy, export compliance (`usesNonExemptEncryption: false`), downloads kept
 out of iCloud backup, builds on Apple's required Xcode, and TestFlight
 external testing (builds 14 onward passed Beta App Review).
 
-**What it waits on:** iOS build 22 (`IOS-BUILD-22.md`) passing on an iPhone.
-That build compiles the new core-detection code for the first time; the store
-build comes after it, from the same pipeline.
+**What it waited on:** iOS build 22, the first build of the new core-detection
+code. It's out with testers (2026-12-06) and merged to `main` (#304).
 
 ## Decisions for Ryan
 

@@ -43,7 +43,8 @@ export function markSetupDone(): void {
  * when. Raise AGREEMENT_VERSION when the words change in substance, and
  * everyone is asked again on their next open.
  */
-export const AGREEMENT_VERSION = 1;
+// 2: "isn't medical advice" added and "beta" dropped (App Store 1.0, 2026-12).
+export const AGREEMENT_VERSION = 2;
 const agreement = (): File => new File(Paths.document, 'agreement.json');
 
 /** Whether to ask for the agreement before the chat: not yet given, or given to older words. */

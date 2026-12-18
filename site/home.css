@@ -324,7 +324,6 @@ h2 { text-wrap: balance; }
 }
 .get { display: flex; flex-wrap: wrap; gap: 12px; margin: 38px 0 0; }
 .btn-night { background: var(--n-pine); color: #10201A; box-shadow: none; }
-.btn-ghost { background: transparent; color: var(--n-ink); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--n-ink) 40%, transparent); }
 .band-night .hills { height: min(40%, 320px); }
 
 .foot { background: var(--n-ground); color: var(--n-moss); padding: 10px 0 48px; font-size: 13.5px; position: relative; z-index: 2; }

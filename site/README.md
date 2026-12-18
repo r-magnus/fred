@@ -19,7 +19,7 @@ answering.
 | What | Where |
 |---|---|
 | Footage / screenshots | `<figure data-slot="first-aid|survival|map">` in `index.html`. Swap the `.phone` inside for a `<video autoplay muted loop playsinline>` or `<img>`; the phones there now are HTML redrawings of the app. |
-| Store links | `RELEASE LINKS` comment in the camp section. Both buttons point at the GitHub repo for now. |
+| Store links | `RELEASE LINKS` comment in the camp section. iPhone → App Store listing; Android → `fred-app/releases/latest`, so a new APK release needs no site change. |
 | Numbers in Field notes | From `docs/METRICS.md` (2026-10-06 held-out run). Update by hand. |
 | Hills, trees, stars, contours | Drawn by `home.js` from seeds, so they're the same on every visit. Colours are CSS variables in `home.css`. |
 | Security headers | `vercel.json` (CSP and friends). The CSP allows nothing from other sites: a new script, font or image host has to be added there, and styles must be set from JS through `el.style`, never a `style` attribute. |

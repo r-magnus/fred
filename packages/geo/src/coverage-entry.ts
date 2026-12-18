@@ -7,7 +7,7 @@
  * app stopped launching — no crash log, just an immediate exit.
  */
 export {
-  COVERAGE_RES, toCoverageIndex, nearestCoverage, describeBearing,
+  COVERAGE_RES, COVERAGE_MIN_CHILDREN, mostlyClaimed, toCoverageIndex, nearestCoverage, describeBearing,
   anyCarrier, carrierCells, zoneOf, zonesNear,
   type CoverageIndex, type NearestCoverage, type Zone, type ZonesNear,
 } from './coverage.ts';

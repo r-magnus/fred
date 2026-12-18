@@ -1,6 +1,8 @@
 /**
  * The beta notice (#248): what Fred is and isn't, and a tick to say the
- * hiker understands and agrees, before the chat is reached.
+ * hiker understands and agrees, before the chat is reached. Its words no
+ * longer say "beta" (App Store 1.0, docs/plan-app-store.md): Apple rejects
+ * store apps that call themselves beta, and TestFlight already says so.
  *
  * Shown on the last page of setup (setup-wizard.tsx), where Start waits for
  * the tick, and on its own (BetaNoticeScreen) for a phone that finished setup
@@ -21,7 +23,7 @@ const CHECK = require('../assets/ui/check.png');
 const JOURNAL = Platform.select({ ios: 'Georgia', default: 'serif' });
 
 export const NOTICE_TITLE = 'Before you head out';
-export const NOTICE_LEAD = 'I’m in beta: still learning, and sometimes wrong.';
+export const NOTICE_LEAD = 'I’m still learning, and sometimes wrong.';
 export const NOTICE_POINTS: readonly { readonly title: string; readonly text: string }[] = [
   {
     title: 'Trust yourself first.',
@@ -33,11 +35,11 @@ export const NOTICE_POINTS: readonly { readonly title: string; readonly text: st
   },
   {
     title: 'In an emergency, call for help.',
-    text: 'If you can reach 911 or your local emergency number, do that first. I’m not a doctor, a rescuer or a stand-in for training.',
+    text: 'If you can reach 911 or your local emergency number, do that first. I’m not a doctor, a rescuer or a stand-in for training: check with a doctor about anything medical when you can.',
   },
 ];
 export const NOTICE_AGREE =
-  'I understand Fred is beta software that can be wrong, and that my decisions and their outcomes are my own responsibility. I agree to use Fred on those terms.';
+  'I understand Fred can be wrong and isn’t medical advice, and that my decisions and their outcomes are my own responsibility. I agree to use Fred on those terms.';
 
 /** The notice and its tick. */
 export function BetaNotice({ agreed, onToggle }: { agreed: boolean; onToggle: () => void }): React.JSX.Element {

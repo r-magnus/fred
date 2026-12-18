@@ -13,7 +13,9 @@
  * a GIS dependency for nothing.
  *
  * Res 9 collapses to res 7 (`packages/geo/src/coverage.ts`), which matches
- * B-KR3's ±1 km rubric at 49x fewer cells. Carriers are kept apart, by the
+ * B-KR3's ±1 km rubric at 49x fewer cells. A res-7 cell is kept only when most
+ * of its 49 res-9 children are claimed (`COVERAGE_MIN_CHILDREN`, #296), so the
+ * reader keeps which children it saw, not just the parent. Carriers are kept apart, by the
  * `providerid` column (issue #58): the map warns where *your* carrier reports
  * nothing, and where *no* carrier does.
  *
@@ -24,8 +26,11 @@
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { cellToParent } from 'h3-js';
-import { COVERAGE_RES, encodePack, type CoveragePack } from '@fred/geo/coverage';
+import { cellToChildPos, cellToParent } from 'h3-js';
+import { COVERAGE_MIN_CHILDREN, COVERAGE_RES, encodePack, mostlyClaimed, type CoveragePack } from '@fred/geo/coverage';
+
+/** Per provider: res-7 parent -> positions (0-48) of its claimed res-9 children. */
+export type ChildClaims = Map<string, Map<string, Set<number>>>;
 
 interface DbfField { readonly name: string; readonly offset: number; readonly length: number }
 
@@ -49,12 +54,13 @@ function parseHeader(head: Buffer): {
 }
 
 /**
- * One file's reported cells, per provider id, collapsed to res 7.
+ * One file's reported cells, per provider id: each res-7 parent with the
+ * positions of its claimed res-9 children.
  *
  * unzip is not installed everywhere; Python's zipfile is. It writes the .dbf to
  * a pipe, so a 700 MB table never lands on disk.
  */
-export async function readCoverageZip(zipPath: string): Promise<Map<string, Set<string>>> {
+export async function readCoverageZip(zipPath: string): Promise<ChildClaims> {
   const py = spawn('python3', ['-c', `import zipfile,sys,shutil
 z=zipfile.ZipFile(sys.argv[1])
 n=[n for n in z.namelist() if n.endswith('.dbf')][0]
@@ -62,7 +68,7 @@ with z.open(n) as f: shutil.copyfileobj(f,sys.stdout.buffer,1<<22)`, zipPath],
   { stdio: ['ignore', 'pipe', 'inherit'] });
   const exited = new Promise<number>((resolve) => py.on('close', (code) => resolve(code ?? 1)));
 
-  const byProvider = new Map<string, Set<string>>();
+  const byProvider: ChildClaims = new Map();
   let buf: Buffer = Buffer.alloc(0);
   let layout: ReturnType<typeof parseHeader> | null = null;
   let h3: DbfField | undefined, prov: DbfField | undefined;
@@ -88,8 +94,11 @@ with z.open(n) as f: shutil.copyfileobj(f,sys.stdout.buffer,1<<22)`, zipPath],
       if (id.length === 0) continue;
       const who = buf.subarray(p + prov!.offset, p + prov!.offset + prov!.length).toString('latin1').trim();
       let cells = byProvider.get(who);
-      if (cells === undefined) byProvider.set(who, cells = new Set());
-      cells.add(cellToParent(id, COVERAGE_RES));
+      if (cells === undefined) byProvider.set(who, cells = new Map());
+      const parent = cellToParent(id, COVERAGE_RES);
+      let kids = cells.get(parent);
+      if (kids === undefined) cells.set(parent, kids = new Set());
+      kids.add(cellToChildPos(id, COVERAGE_RES));
       seen++;
     }
     buf = buf.subarray(p);
@@ -105,26 +114,35 @@ with z.open(n) as f: shutil.copyfileobj(f,sys.stdout.buffer,1<<22)`, zipPath],
 
 /**
  * Merge files into one pack. Several files can carry one provider (a national
- * file and a state file, say); their cells are unioned. `names` labels ids.
+ * file and a state file, say); their claimed children are unioned before the
+ * majority rule is applied. `names` labels ids; `minChildren` is for tests;
+ * `inArea` (the state's outline) makes edge cells count only their in-state part.
  */
 export async function buildPack(
   zips: readonly string[],
   asOf: string,
   names: Readonly<Record<string, string>> = {},
   log: (line: string) => void = () => {},
+  minChildren = COVERAGE_MIN_CHILDREN,
+  inArea?: (latitude: number, longitude: number) => boolean,
 ): Promise<{ pack: CoveragePack; bytes: Uint8Array }> {
-  const all = new Map<string, Set<string>>();
+  const all: ChildClaims = new Map();
   for (const z of zips) {
-    for (const [id, cells] of await readCoverageZip(z)) {
-      const into = all.get(id) ?? new Set<string>();
-      for (const c of cells) into.add(c);
+    for (const [id, parents] of await readCoverageZip(z)) {
+      const into = all.get(id) ?? new Map<string, Set<number>>();
+      for (const [p, kids] of parents) {
+        const s = into.get(p);
+        if (s === undefined) into.set(p, new Set(kids)); else for (const k of kids) s.add(k);
+      }
       all.set(id, into);
-      log(`${z.split('/').pop()}: provider ${id}, ${cells.size.toLocaleString()} res-7 cells`);
+      log(`${z.split('/').pop()}: provider ${id}, ${parents.size.toLocaleString()} res-7 cells touched`);
     }
   }
   // Sorted by id, so the same inputs always produce the same bytes.
-  const carriers = [...all].sort(([a], [b]) => a.localeCompare(b))
-    .map(([id, cells]) => ({ id, name: names[id] ?? id, cells }));
+  const carriers = [...all].sort(([a], [b]) => a.localeCompare(b)).map(([id, parents]) => ({
+    id, name: names[id] ?? id,
+    cells: new Set([...parents].filter(([p, kids]) => mostlyClaimed(p, kids.size, inArea, minChildren)).map(([p]) => p)),
+  }));
   const pack = { asOf, carriers };
   return { pack, bytes: gzipSync(encodePack(pack), { level: 9 }) };
 }

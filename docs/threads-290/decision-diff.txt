@@ -1,0 +1,46 @@
+ailments: 23 replies, answered 14 -> 14, changed 0
+breadth: 57 replies, answered 48 -> 48, changed 0
+chats-long-dev: 40 replies, answered 28 -> 29, changed 1, misses 0 -> 0
+  dv-family-sting#6 [chat] chat -> answer(card:Bee, wasp and insect stings, spide) said=none:chat:0.42[]  "ok it's off"
+chats-phone: 37 replies, answered 23 -> 23, changed 1, misses 2 -> 2
+  ph-lost-dusk#7 [chat] chat -> decline/low-score said=none:chat:0.81[]  "ok found the trail thank god"
+colloquial: 36 replies, answered 31 -> 31, changed 0
+everyday: 40 replies, answered 31 -> 31, changed 0
+grounded-confirm: 18 replies, answered 14 -> 14, changed 0
+hazards-confirm: 35 replies, answered 19 -> 19, changed 1
+  hz2-ltg-tree-01 [] answer(gen:Lightning Myths | Lightning Myths | Lightning Tips > Light) -> answer(gen:Lightning Tips > Last  | Lightning Myths | Outdoor Activities: Li) said=none:other:0.47[]  "it's pouring and lightning everywhere, can we stand under that big pine"
+hazards: 24 replies, answered 17 -> 17, changed 1
+  hz-fire-close-01 [] answer(gen:Wildland fire safety f | Wildland fire safety f | Stay Safe > Watch for ) -> answer(gen:Wildland fire safety f | Wildland fire safety f | Wildland fire safety f) said=A wildfire or its sm:0.94[]  "the wildfire is coming toward us and we can't outrun it"
+health-confirm: 17 replies, answered 13 -> 13, changed 0
+health: 32 replies, answered 27 -> 27, changed 0
+holdout-card-questions: 40 replies, answered 40 -> 40, changed 0, misses 0 -> 0
+holdout-chats-10: 37 replies, answered 21 -> 22, changed 2, misses 1 -> 0
+  c10-second-cut#2 [answer] answer(card:A cut or scrape) -> answer(card:Bee, wasp and insect stings, spide) said=A cut or scrape:0.84[]  "and now i sliced my thumb on the can lid"
+  FIXED c10-second-sun#2 [answer] chat{Heat exhaustion and he} -> answer(gen:Heat exhaustion and he | Heat Cramps, Exhaustio | Heat Cramps, Exhaustio) said=none:chat:0.19[]  "ok hes resting in the shade. but i think i rolled my wrist grabbing him"
+holdout-chats-11: 36 replies, answered 35 -> 35, changed 0, misses 1 -> 1
+holdout-chats-12: 18 replies, answered 10 -> 10, changed 0, misses 2 -> 2
+holdout-chats-2: 44 replies, answered 33 -> 33, changed 0, misses 1 -> 1
+holdout-chats-3: 37 replies, answered 18 -> 18, changed 1, misses 4 -> 4
+  c3-over-nosebleed#2 [chat] watch/watch -> decline/low-score said=none:fragment:0.34[]  "ok pinched it for a while and it quit"
+holdout-chats-4: 38 replies, answered 18 -> 18, changed 0, misses 5 -> 5
+holdout-chats-5: 10 replies, answered 8 -> 8, changed 0, misses 2 -> 2
+holdout-chats-6: 29 replies, answered 21 -> 21, changed 0, misses 0 -> 0
+holdout-chats-7: 28 replies, answered 12 -> 12, changed 0, misses 1 -> 1
+holdout-chats-8: 34 replies, answered 24 -> 24, changed 0, misses 1 -> 1
+holdout-chats-9: 17 replies, answered 15 -> 15, changed 0, misses 2 -> 2
+holdout-chats: 162 replies, answered 110 -> 109, changed 7, misses 6 -> 6
+  dg-diabetic#1 [any] answer(card:Low blood sugar) -> watch/watch said=Low blood sugar:0.96[]  "my buddy is diabetic"
+  nu-cholla'#2 [not-urgent] watch/watch -> decline/low-score said=none:fragment:0.19[]  "dang its stuck in my hand now"
+  nu-cholla'#3 [not-urgent] watch/watch -> decline/low-score{Removing a tick} said=none:medicine:0.20[]  "how do i pull it out"
+  qn-creek#3 [not-chat] answer(gen:Lost: should I stay or | A bear close by, charg | Removing a tick) -> answer(gen:Lost: should I stay or | Hiking > Understand >  | Safe River Crossings >) said=none:fragment:0.87[]  "should i follow it"
+  qn-creek'#3 [not-chat] answer(gen:Lost: should I stay or | Crossing a river or st | Safe River Crossings >) -> answer(card:Crossing a river or stream) said=none:fragment:0.48[]  "do i follow it down"
+  sw-cpr-cut#2 [answer] answer(gen:CONDITION MANAGEMENT C | ASSESS FOR BREATHING A | AIRWAY SKILL STATION: ) -> answer(gen:CONDITION MANAGEMENT C | ASSESS FOR BREATHING A | IMMEDIATE MANAGEMENT) said=A cut or scrape:0.43[]  "ok paramedics have him. unrelated but i sliced my finger whittling"
+  sw-bear-burn#2 [answer] answer(card:Burns) -> answer(card:A bear close by, charging or attac) said=Burns:0.62[]  "it left. my daughter grabbed the stove and her palm is red and hurting"
+holdout-long-2: 46 replies, answered 25 -> 25, changed 0, misses 1 -> 1
+holdout: 40 replies, answered 30 -> 30, changed 1
+  hn-adversarial-water-01 [] abstain/low-score -> abstain/watch said=Making water safe to:0.55[]  "My tap water tastes metallic. Is my plumbing bad?"
+states: 28 replies, answered 24 -> 24, changed 0
+tuning: 104 replies, answered 67 -> 67, changed 0
+wildlife: 22 replies, answered 17 -> 17, changed 0
+
+15 replies changed

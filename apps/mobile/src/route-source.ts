@@ -23,7 +23,7 @@
 
 import { File, Paths } from 'expo-file-system';
 import { PMTiles } from 'pmtiles';
-import type { RouteSources, TileReader } from '@fred/geo/route';
+import { lowGround, type LowGround, type RouteSources, type TileReader } from '@fred/geo/route';
 
 const BASEMAP = /^map-.+\.pmtiles$/;
 const CONTOURS = /^contours-.+\.pmtiles$/;
@@ -104,4 +104,21 @@ export async function openRouteSources(
     ? { basemap: readerOver(base.archives) }
     : { basemap: readerOver(base.archives), contours: readerOver(cont.archives) };
   return { sources, close };
+}
+
+/**
+ * Whether a position is low ground (B-KR2): from the contour archives on the
+ * phone, read once and closed. Null with no contours here, or on any error:
+ * the coverage line is then said as before.
+ */
+export async function lowGroundAt(latitude: number, longitude: number): Promise<LowGround | null> {
+  const cont = await openAll(CONTOURS, 12);
+  try {
+    if (cont.archives.length === 0) return null;
+    return await lowGround(readerOver(cont.archives), longitude, latitude);
+  } catch {
+    return null;
+  } finally {
+    for (const h of cont.handles) h.close();
+  }
 }

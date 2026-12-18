@@ -230,6 +230,18 @@ test('follow-ups: news about an open problem, acknowledgements, and what points 
   assert.ok(saysResolved('morning now, feeling ok'));
 });
 
+test('"what can i do" or "help" leans back only when the message names no problem of its own (#286)', async () => {
+  const { leansBack, currentThread } = await import('../src/understand.ts');
+  for (const m of ['what do i do', 'ok what should we do now', 'help', 'please help, what do we do']) assert.ok(leansBack(m), m);
+  for (const m of ['my knees kill me every time we go downhill, what can i do', 'i sliced my thumb whittling, help', 'there is a snake what do i do']) assert.ok(!leansBack(m), m);
+  // Phone, 2026-11-30: the knee pain was read with the sunburn before it.
+  assert.deepEqual(currentThread('my knees kill me every time we go downhill, what can i do', ['i got really sunburned on my shoulders, what helps']), []);
+  // After a message that only set the scene, it stays with it (holdout-chats-12).
+  assert.deepEqual(currentThread("the sky went black and there's lightning, what do we do", ['paddling across the lake to our campsite']), ['paddling across the lake to our campsite']);
+  // In an emergency it stays with it (holdout-chats-6).
+  assert.deepEqual(currentThread('i called 911 and theyre sending a helicopter, what do i do until then', ['my dad collapsed and hes not responding']), ['my dad collapsed and hes not responding']);
+});
+
 test('nothing but thanks is small talk; thanks with a question is not (#142)', async () => {
   const { ONLY_ACKNOWLEDGES } = await import('../src/pipeline.ts');
   for (const m of ['ok thanks', 'got it, will do', 'cool!', 'thank you so much', 'ok']) assert.ok(ONLY_ACKNOWLEDGES.test(m), m);

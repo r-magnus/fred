@@ -17,6 +17,7 @@
  */
 import type { InferenceBackend } from './backends.ts';
 import type { Intent } from './intent.ts';
+import { asksSomething, dangerSign } from './triage.ts';
 
 export interface Understood {
   /**
@@ -42,14 +43,28 @@ export const UNDERSTAND_HISTORY = 3;
  * front of me", "is this plant safe"), and "his head" tied a head injury to
  * a flat tire on the phone.
  */
-const POINTS_BACK = /\b(?:it|it's|its|he|he's|she|she's|him|they|they're|them|same)\b|^\s*(?:and|also|but|so|then|now|ok|okay|yep|yeah|yes|yup|nope|what about|what if)\b|\bwhat (?:now|next)\b|\bhelp\b|\bwhat (?:do|should|can) (?:i|we) do\b/i;
+const POINTS_BACK = /\b(?:it|it's|its|he|he's|she|she's|him|they|they're|them|same)\b|^\s*(?:and|also|but|so|then|now|ok|okay|yep|yeah|yes|yup|nope|what about|what if)\b|\bwhat (?:now|next)\b/i;
+
+/**
+ * Asking for help without saying what for: "what do i do", "help". These lean
+ * back only when the rest of the message is too short to name a problem of
+ * its own. "my knees kill me every time we go downhill, what can i do" after
+ * a sunburn message was restated as "sunburn on shoulders and knee pain" and
+ * answered from the sunburn page, with ibuprofen (2026-11-30 phone check, #286).
+ */
+const ASKS_WHAT_TO_DO = /\bhelp\b|\bwhat (?:do|should|can) (?:i|we) do\b/gi;
+const ASKS_WHAT_TO_DO_ONCE = new RegExp(ASKS_WHAT_TO_DO.source, 'i');
+
+const isShort = (text: string): boolean => text.trim().split(/\s+/).filter((w) => /\w/.test(w)).length <= 3;
 
 /**
  * A message leans on the ones before it when it is very short or points back.
  * Five words was too many: "sliced my thumb open whittling" is five.
  */
 export function leansBack(message: string): boolean {
-  return message.trim().split(/\s+/).length <= 3 || POINTS_BACK.test(message);
+  if (isShort(message) || POINTS_BACK.test(message)) return true;
+  const rest = message.replace(ASKS_WHAT_TO_DO, ' ');
+  return rest !== message && isShort(rest);
 }
 
 /**
@@ -66,7 +81,17 @@ export function leansBack(message: string): boolean {
  */
 export function currentThread(message: string, history: readonly string[]): string[] {
   const earlier = history.filter((h) => h.trim() !== '');
-  if (!leansBack(message)) return [];
+  // Asking what to do, in a message that also names a problem, starts a new
+  // topic only after a message that asked something of its own (the sunburn
+  // before the knees). It stays with a message that only set the scene
+  // ("paddling across the lake to our campsite" / "the sky went black and
+  // there's lightning, what do we do") and with an emergency: "i called 911
+  // and theyre sending a helicopter, what do i do until then" after "my dad
+  // collapsed" must not be declined (holdout-chats-6 and -12, #286).
+  const last = earlier.at(-1);
+  const staysWith = (): boolean => ASKS_WHAT_TO_DO_ONCE.test(message) && last !== undefined &&
+    (!asksSomething(last) || dangerSign([...earlier.slice(-UNDERSTAND_HISTORY), message]));
+  if (!leansBack(message) && !staysWith()) return [];
   const thread: string[] = [];
   for (let i = earlier.length - 1; i >= 0 && thread.length < UNDERSTAND_HISTORY; i--) {
     thread.unshift(earlier[i]!);

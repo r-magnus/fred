@@ -23,6 +23,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { buildPack } from '../tools/ingest/src/coverage-pack.ts';
 import { MAJOR_CARRIERS } from '../packages/geo/src/carriers.ts';
+import { insideState } from '../packages/geo/src/index.ts';
 
 const FIPS = {
   AL: '01', AK: '02', AZ: '04', AR: '05', CA: '06', CO: '08', CT: '09', DE: '10', DC: '11',
@@ -112,7 +113,8 @@ for (const f of files) {
 // FCC's, less the corporate suffix.
 const names = Object.fromEntries(files.map((f) => [f.provider_id,
   MAJOR_CARRIERS[f.provider_id] ?? f.provider_name.replace(/,?\s+(Inc|LLC|Ltd|Corp|Co)\.?$/i, '')]));
-const { pack, bytes } = await buildPack(zips, asOf, names);
+// Cells cut by the state line or the coast are judged on their in-state part.
+const { pack, bytes } = await buildPack(zips, asOf, names, undefined, undefined, (lat, lng) => insideState(lat, lng, state));
 const out = join(outDir, `coverage-${state}-voice.bin`);
 writeFileSync(`${out}.partial`, bytes);
 renameSync(`${out}.partial`, out);

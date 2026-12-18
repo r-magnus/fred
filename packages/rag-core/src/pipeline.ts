@@ -10,13 +10,14 @@ import type { InferenceBackend, MemoryMonitor, PackStore } from './backends.ts';
 import type { CardSource, ChunkRecord, DomainTag } from '@fred/pack-format';
 import { compressContext } from './compress.ts';
 import { extractKeywords, type Keyword } from './lexicon.ts';
-import { isRefusal, DEAD_ENDS, CLOSEST_CARD_LEAD, NO_ANSWER_REPLY, SAFETY_NET_REPLY, CONDITION_INSTEAD, buildPromptParts, buildRewriteParts, buildSufficiencyParts, readSufficiency, CHAT_REPLY, CHAT_REPLY_WITH_OFFER, CONDITION_CLARIFY, type ContextBlock, type PromptParts, type SufficiencyVariant, type AnswerVariant, type ShapeVariant } from './prompt.ts';
+import { isRefusal, DEAD_ENDS, CLOSEST_CARD_LEAD, CARD_MISSES_LEAD, NO_ANSWER_REPLY, SAFETY_NET_REPLY, CONDITION_INSTEAD, buildPromptParts, buildRewriteParts, buildSufficiencyParts, readSufficiency, CHAT_REPLY, CHAT_REPLY_WITH_OFFER, CONDITION_CLARIFY, type ContextBlock, type PromptParts, type SufficiencyVariant, type AnswerVariant, type ShapeVariant } from './prompt.ts';
 import { applyQueryTemplate, retrieve, DEFAULT_RETRIEVAL, type RetrievalOptions, type ScoredChunk } from './retrieve.ts';
 import { classifyIntent, type Intent } from './intent.ts';
 import { currentThread, leansBack, understandMessage, UNDERSTAND_HISTORY, type Understood } from './understand.ts';
 import { blockingCondition, CONDITIONS, FIRE_STARTING, NO_FIRE, PAST_FIRE, violatedCondition, WILDFIRE_NEAR, type Condition } from './conditions.ts';
 import { buildRecord, conditionsFor, latestFor, onlyHandedOver, saysResolved, sinceResolved } from './record.ts';
 import { asksDose, asksSomething, asksToEatUnknown, dangerSign, dangerStands, eatingUnknownInThread, namesSpeaker, personIsHurt, petIsPatient, pointsBackAtPet, stuckOnTerrain } from './triage.ts';
+import { ASK_BACK_CHOICES, ASK_BACK_QUESTION, ASK_BACK_SAME_CEILING, ASK_BACK_SUBJECT_FLOOR, draftChoices } from './ask-back.ts';
 import { noCardKind, noCardShare, saidAs, type Said, type SaidAsModel } from './said-as.ts';
 import type { ReplyCost } from './energy.ts';
 import { joinNeighbours } from './join.ts';
@@ -252,6 +253,11 @@ export interface AskOptions {
    * default so earlier runs compare word for word; left off with guards off.
    */
   readonly voice?: boolean;
+  /**
+   * #286: a plain decline asks "Did you mean one of these?" with questions
+   * Fred can answer (ask-back.ts), when the model drafts any that pass.
+   */
+  readonly askBack?: boolean;
   /**
    * Experiment: a trained scorer on the message's search vector gives a
    * second chance to messages about to be called small talk or declined
@@ -532,9 +538,12 @@ export function renumbered(lines: readonly string[]): string[] {
   return lines.map((l) => (/^\d+[.)]\s/.test(l) ? l.replace(/^\d+/, String(++n)) : l));
 }
 
+/** A how-to or a what-do-I-do: the card's steps are the answer. */
+const HOW_TO = /\bhow (?:do|can|should|would) (?:i|we|you)\b|\bwhat (?:do|should|can) (?:i|we) do\b|\bwhat now\b/i;
+
 export function asksSpecifically(message: string): boolean {
   const specific = YES_NO.test(message) || WH_START.test(message) || (/\?\s*$/.test(message) && WH_ANY.test(message)) || WOULD_HELP.test(message);
-  return specific && !/\bhow (?:do|can|should|would) (?:i|we|you)\b|\bwhat (?:do|should|can) (?:i|we) do\b|\bwhat now\b/i.test(message);
+  return specific && !HOW_TO.test(message);
 }
 
 const SYMPTOM_REPORT = /\b(?:shiver\w*|shaking|shaky|dizzy|nause\w*|headache|throwing up|threw up|vomit\w*|hurts?|pain\w*|bleeding|blood|swell\w*|swollen|blister\w*|rash|itch\w*|numb|cramp\w*|wheez\w*|sweat\w*|breathing|soak\w*|bent|broken|tick|bonk\w*|hit (?:his|her|my|their) head|fell|tripped|landed on|stung|bit|bitten|cut|sliced|gash\w*|burn\w*|scald\w*|splinter|puffy|hives|sick|pale|out of it|confused|getting (?:cold|dark|worse)|freezing|can'?t (?:walk|stand|breathe|feel|move))\b/i;
@@ -723,6 +732,12 @@ export interface Diagnostics {
   readonly conditions?: readonly string[];
   /** Round 2: a card that was not shown because it must not follow a condition. */
   readonly blocked?: { readonly card: string; readonly condition: string };
+  /** #240: the card just shown, held back from being shown whole again; the model wrote with it first. */
+  readonly repeatHeld?: string;
+  /** #286: the card shown again does not answer the question asked; the reply says so first. */
+  readonly cardMisses?: true;
+  /** #286: a progress report after a card: the card step it matched best and how closely, and whether the next step was the reply. */
+  readonly nextStep?: { readonly at: number; readonly sim: number; readonly used: boolean };
   /** Round 2: a below-gate emergency card opened because two searches agreed on it. */
   readonly agreedCard?: string;
   /**
@@ -755,6 +770,8 @@ export interface Diagnostics {
   readonly everyday?: { readonly routedTopScore: number; readonly topScore: number };
   /** Small talk taken as news about a problem still open in the conversation. */
   readonly newsNotChat?: boolean;
+  /** #286: the question back's choices as drafted, and those a search could answer. */
+  readonly askBack?: { readonly drafted: readonly string[]; readonly kept: readonly string[]; readonly checked: readonly { readonly text: string; readonly subject: number; readonly answers: boolean }[] };
   /** Conversation memory: both searches' top scores, and whether the joined one won. */
   readonly followUp?: { readonly standaloneTopScore: number; readonly joinedTopScore: number; readonly used: boolean };
   /** Set when the answer was built from a field card rather than the passages. */
@@ -809,6 +826,8 @@ export type AskResult =
       readonly kind: 'chat';
       readonly reply: string;
       readonly offer: CardOffer | null;
+      /** #286: the reply is the card's next step, not small talk; voice keeps it. */
+      readonly progress?: true;
       readonly diagnostics: Diagnostics;
     }
   /** The query needs a state pack but the location is unknown. */
@@ -837,6 +856,8 @@ export type AskResult =
       readonly lead?: string;
       /** #172: what to say for a plain decline, in place of the one fixed sentence. */
       readonly decline?: DeclineReply;
+      /** #286: questions Fred can answer, offered as "Did you mean one of these?". */
+      readonly askBack?: readonly string[];
       readonly diagnostics: Diagnostics;
     };
 
@@ -936,7 +957,66 @@ export async function ask(
       res = { ...again, diagnostics: { ...again.diagnostics, addedToThread: { message: query, request: asked } } };
     }
   }
+  if (opts.askBack === true && opts.guards !== false && res.kind === 'abstain' && res.reason === 'low-score' && res.offer === undefined && !opts.signal?.aborted) {
+    res = await withAskBack(res, query, deps, opts);
+  }
   return opts.voice === true && opts.guards !== false ? voiced(res, query, opts.history ?? []) : res;
+}
+
+/**
+ * #286: a plain decline with a question back, when the model drafts choices
+ * that pass ask-back.ts's rules and a search for each would be answered. Not
+ * for what Fred must not answer however it is put: a dose, a forecast or a
+ * thing to buy, or a message the card matcher reads as medicine or as
+ * outside his scope.
+ */
+async function withAskBack(
+  res: Extract<AskResult, { kind: 'abstain' }>,
+  query: string,
+  deps: PipelineDeps,
+  opts: AskOptions,
+): Promise<AskResult> {
+  const kind = res.diagnostics.said === undefined ? undefined : noCardKind(res.diagnostics.said.label);
+  const notFreds = (m: string): boolean => asksDose(m) || NOT_FREDS_JOB.test(m);
+  if (kind === 'medicine' || kind === 'out' || notFreds(query)) return res;
+  // Not in an emergency: the first words must be what to do, not a question.
+  const history = opts.history ?? [];
+  if (res.diagnostics.intent === 'now' || dangerSign(sinceResolved([...history, query]))) return res;
+  const sections = [...res.diagnostics.candidates]
+    .filter((c) => c.chunk.audience !== 'provider')
+    .sort((a, b) => b.score - a.score)
+    .map((c) => c.chunk.section);
+  // Only the earlier messages this one continues (understand.ts): asked right
+  // after a boots question, "can i keep hiking if i have the runs" got boots
+  // choices, because the model and the subject check below both saw the boots
+  // question (2026-11-30 phone check).
+  const thread = currentThread(query, history);
+  const drafted = await draftChoices(query, thread, sections, deps.backend, opts.signal);
+  const kept: string[] = [];
+  const checked: { text: string; subject: number; answers: boolean }[] = [];
+  const said = await Promise.all([query, ...thread.slice(-1)].map((m) => queryVector(deps.backend, m)));
+  for (const c of drafted) {
+    if (kept.length >= ASK_BACK_CHOICES || opts.signal?.aborted) break;
+    const v = await queryVector(deps.backend, c);
+    const subject = Math.max(...said.map((s) => cosine(s, v)));
+    // The choice is held to the same limits as the message: no dose, forecast or thing to buy.
+    let fits = subject >= ASK_BACK_SUBJECT_FLOOR && subject < ASK_BACK_SAME_CEILING && !notFreds(c);
+    if (fits && opts.saidAs !== undefined) {
+      const k = noCardKind(saidAs(opts.saidAs, v)[0]?.label ?? '');
+      fits = k !== 'medicine' && k !== 'out';
+    }
+    // The search alone first, as it is cheap; then the decision a tap would
+    // get, with the declined message before it. The search alone reaches
+    // more packs: "what insects feed on honey mesquite pods?" passed it and
+    // was declined when tapped (first trial).
+    const { previous: _p, ...rest } = opts;
+    const answers = fits && await searchAnswers(c, deps, opts) &&
+      (await askUnvoiced(c, deps, { ...rest, askBack: false, opener: false, history: [...history, query] })).kind === 'answer';
+    checked.push({ text: c, subject: Number(subject.toFixed(3)), answers });
+    if (answers) kept.push(c);
+  }
+  const diagnostics = { ...res.diagnostics, askBack: { drafted, kept, checked } };
+  return kept.length === 0 ? { ...res, diagnostics } : { ...res, askBack: kept, diagnostics };
 }
 
 /**
@@ -980,7 +1060,7 @@ export function addsToThread(res: AskResult, query: string, opts: Pick<AskOption
  */
 function voiced(res: AskResult, query: string, history: readonly string[]): AskResult {
   if (res.kind === 'needs-location') return res;
-  if (res.kind === 'chat') return { ...res, reply: chatReply(query, history, res.offer !== null) };
+  if (res.kind === 'chat') return res.progress === true ? res : { ...res, reply: chatReply(query, history, res.offer !== null) };
   const moment = dangerSign(sinceResolved([...history, query])) ? 'danger' : res.diagnostics.intent === 'now' ? 'now' : 'calm';
   if (res.kind === 'abstain') {
     if (res.reason === 'provider-only') return res;
@@ -988,11 +1068,12 @@ function voiced(res: AskResult, query: string, history: readonly string[]): AskR
       const lead = leadLine(query, history, res.reason === 'safety-net' ? 'danger' : moment, ['urgent', 'problem', 'worry']);
       return lead === null ? res : { ...res, lead };
     }
-    return { ...res, decline: declineReply(query, history, res.reason === 'out-of-scope') };
+    const decline = declineReply(query, history, res.reason === 'out-of-scope');
+    return { ...res, decline: res.askBack === undefined ? decline : { ...decline, hint: ASK_BACK_QUESTION } };
   }
   // A model-written answer with the opener on: the line is settled there.
   if (res.opener !== undefined) return res;
-  const lead = leadLine(query, history, moment);
+  const lead = res.diagnostics.cardMisses === true ? CARD_MISSES_LEAD : leadLine(query, history, moment);
   if (lead === null) return res;
   const inner = res.stream;
   return { ...res, stream: (async function* () { yield `${lead}\n`; yield* inner; })(), opener: { text: lead } };
@@ -1034,6 +1115,87 @@ async function askUnvoiced(
   }
   return { ...res, stream: withOpener(), opener: holder };
 }
+
+/**
+ * #286: how close a progress report must come to a card step to count as
+ * having done it. Set on chats-followup-dev; see docs/results-286.md.
+ */
+export const PROGRESS_FLOOR = 0.4;
+
+/**
+ * A card step that is a branch or another way of doing the one before, not
+ * the next thing to do: "If the bear follows...", "No tourniquet? Make one",
+ * "Otherwise, turn them gently onto one side".
+ */
+const ANOTHER_WAY = /^\s*(?:if\b|otherwise\b|or\b|instead\b|in a group\b|[^.?]{1,30}\?)/i;
+
+/**
+ * #286: cards whose steps are done in order, so a step done has a next one.
+ * Reviewed by title, with the branch lines (ANOTHER_WAY) skipped. Left out:
+ * lists of options or of things done together (RICE, ways to treat water,
+ * finding north, staying warm), cards that split by kind (burns, heat
+ * exhaustion or stroke, bears, wildfire, river crossings), and CPR, whose
+ * child line sits between the adult steps.
+ */
+export const SEQUENCE_CARDS: ReadonlySet<string> = new Set([
+  'Heavy bleeding from a wound', 'A bandage soaking through with blood', 'Someone is choking',
+  'Hypothermia: shivering, confused, too cold', 'Immersion foot (trench foot): cold, wet, numb feet', 'Suspected broken bone',
+  'Someone is unconscious or not responding', 'Shock after an injury', 'Starting a campfire', 'Setting up a shelter for the night',
+  'Removing a tick', 'Snakebite', 'A cut or scrape', 'Possible neck or back injury', 'Wound to the chest',
+  'Hip or pelvis injury after a fall', 'Seizure', 'Low blood sugar', 'Wound to the belly', 'Snow blindness', 'Altitude illness',
+  'Severe allergic reaction (anaphylaxis)',
+]);
+
+/** A report that something went wrong or is undone, which "Good. Next:" must not follow. */
+const SETBACK = /\b(?:not|no|never|can'?t|cannot|won'?t|wouldn'?t|didn'?t|doesn'?t|isn'?t|aren'?t|wasn'?t|still|keeps?|again|worse|fell|fallen|blew|broke|broken|failed|stopped|gone|(?:went|is|'s) out)\b|n't\b/i;
+
+/**
+ * #286: a report of progress after a card ("ok we got him into the sleeping
+ * bag", "ok the tarp is up") is answered with the card's next step, in the
+ * card's own words, instead of small talk with the whole card folded under it.
+ * The step it matches is found by meaning against the card's step vectors;
+ * under PROGRESS_FLOOR, or for a setback, a question, a danger sign or a
+ * wrap-up, nothing changes. A plain written reply was tried for #240 and the
+ * model wrote "SOURCE 2" into it and wandered off the point.
+ */
+async function nextStepAfter(
+  query: string, shown: ScoredChunk | undefined, backend: InferenceBackend, store: PipelineDeps['store'],
+): Promise<{ at: number; sim: number; text?: string } | undefined> {
+  if (shown === undefined || !SEQUENCE_CARDS.has(shown.chunk.section) || saysResolved(query) || ONLY_ACKNOWLEDGES.test(query) || asksSomething(query) ||
+      dangerSign([query]) || SETBACK.test(query) || SYMPTOM_UPDATE.test(query)) return undefined;
+  const card = parseCard(shown.chunk.text);
+  const rows = store.cardLineVectorsFor?.(shown.chunk.id);
+  if (rows === undefined || rows.length !== cardLines(card).length || card.steps.length < 2) return undefined;
+  const q = await queryVector(backend, query);
+  let at = -1;
+  let sim = -Infinity;
+  card.steps.forEach((_, i) => { const v = cosineInt8(q, rows[i]!); if (v > sim) { sim = v; at = i; } });
+  if (sim < PROGRESS_FLOOR) return { at, sim };
+  // The next step to do, past any other way of doing this one ("Can't boil?
+  // Use purification tablets" after the boiling step is done).
+  const following = card.steps.slice(at + 1).find((st) => !ANOTHER_WAY.test(st));
+  const text = following === undefined
+    ? "Good, that's the last step on the card. Tell me if anything changes."
+    : `Good. Next: ${following}`;
+  return { at, sim, text };
+}
+
+/**
+ * #240: cards that stay the answer to any follow-up while the danger lasts,
+ * because a written reply could tell the hiker to do the one thing the card
+ * forbids, and no check (conditions.ts) catches it for these: "should i sit
+ * her up against a tree" after a possible neck injury, "can we keep going up
+ * tomorrow" after altitude illness, "is it ok to let him nap" after a head
+ * injury, "do we play dead" with a bear close. Reviewed by title.
+ */
+export const CARD_HOLDS_FOLLOW_UPS: ReadonlySet<string> = new Set([
+  'Heavy bleeding from a wound', 'A bandage soaking through with blood', 'Snakebite', 'Someone is choking',
+  'Hypothermia: shivering, confused, too cold', 'Heat exhaustion and heat stroke', 'Someone is unconscious or not responding',
+  'CPR: not breathing, no pulse', 'Shock after an injury', 'Severe allergic reaction (anaphylaxis)', 'Head injury or concussion',
+  'Possible neck or back injury', 'Wound to the chest', 'Hip or pelvis injury after a fall', 'Altitude illness', 'Seizure',
+  'Low blood sugar', 'Wound to the belly', 'Chest pain or signs of a stroke', 'A bear close by, charging or attacking',
+  'A wildfire or its smoke nearby',
+]);
 
 async function askCore(
   query: string,
@@ -1392,6 +1554,19 @@ async function askCore(
   // blood sugar): its card leads over a card that only shares the words.
   // A danger sign in the thread, unless the hiker has since said it is over (#173).
   const dangerNow = guardsOn ? dangerStands([...history, query], active) : dangerSign([...history, query]);
+  /**
+   * #286: the messages the understanding step reads this one in. A question
+   * right after one Fred answered is read with that question when the word
+   * test (leansBack) found nothing pointing back: "How to tell difference
+   * between black and brown?" after a bear question is seven words with no
+   * "it" or "they", so it was searched alone (0.04) and declined, and so were
+   * "should the moleskin go right on top" and "does the moss trick actually
+   * work" (tester rating, 2026-11-22; chats-followup-dev). The step still runs
+   * only after a weak search, so a question that finds its own answer is
+   * untouched, and only for a question: news starts its own topic as before.
+   */
+  const thread = history.length === 0 && guardsOn && opts.intent === true && opts.previous !== undefined &&
+    opts.previous.topScore >= effectiveThreshold && asksSomething(query) ? [opts.previous.question] : history;
   const explaining = setHere.find((c) => c.explains === true);
   const explainCard = explaining === undefined ? undefined : await cardByTitle(explaining.card);
   let understood: UnderstoodDiag | undefined;
@@ -1421,8 +1596,8 @@ async function askCore(
     // A weak search that follows earlier messages is read in its conversation.
     // The understanding call also gives the intent, so it replaces the intent
     // check rather than adding to it.
-    if (understandOn && topScore < effectiveThreshold && history.length > 0) {
-      u = await understandMessage(query, history, backend, opts.signal);
+    if (understandOn && topScore < effectiveThreshold && thread.length > 0) {
+      u = await understandMessage(query, thread, backend, opts.signal);
     }
     if (u !== undefined && u.intent === undefined) u = { ...u, intent: await classifyIntent(u.request, backend, opts.signal) };
     intent = u === undefined ? await classifyIntent(query, backend, opts.signal)
@@ -1525,7 +1700,7 @@ async function askCore(
     const noTipsPool = (): readonly RoutablePack[] => packs.filter((p) => !tipsPackIds.has(p.id));
     if (understandOn && u === undefined && intent === 'now' && topScore < effectiveThreshold &&
         leadingCard(candidates, isCard, await supportOf(candidates)) === undefined && !aboutPet) {
-      u = await understandMessage(query, history, backend, opts.signal);
+      u = await understandMessage(query, thread, backend, opts.signal);
       if (u !== undefined && u.intent === undefined) u = { ...u, intent: await classifyIntent(u.request, backend, opts.signal) };
       if (u?.intent === 'out') intent = 'question';
     }
@@ -1555,8 +1730,8 @@ async function askCore(
       // With guards on, the hiker's own thread is searched whenever there is
       // one: its leading card is used below when the message has nothing of
       // its own ("what do i do").
-      if (clears || (guardsOn && history.length > 0)) {
-        const own = [...history.slice(-UNDERSTAND_HISTORY), query].join(' ');
+      if (clears || (guardsOn && thread.length > 0)) {
+        const own = [...thread.slice(-UNDERSTAND_HISTORY), query].join(' ');
         const kwO = extractKeywords(own);
         const ids = [...new Set([...routedR.packIds, ...pool.filter((p) => p.scope.kind !== 'us-state').map((p) => p.id)])];
         const domains = [...new Set([...routedR.domains, ...pool.filter((p) => ids.includes(p.id)).flatMap((p) => p.domains)])];
@@ -1568,7 +1743,15 @@ async function askCore(
       }
       // Kept when it clears the own-words floor or, with guards on, ranks
       // near the top for the hiker's own words.
-      const used = clears && ownScore !== undefined && (
+      // #286: read with the earlier question only by #286's rule (no word
+      // pointing back), the request must keep a word of this message that the
+      // earlier question lacks. Otherwise the model has answered the earlier
+      // question again: "can you recommend a good restaurant near yosemite"
+      // after a wet-wood fire question was restated as "hiking with wet wood,
+      // how to start a fire" and answered from the campfire passages.
+      const fromEarlier = history.length === 0 && thread.length > 0;
+      const keepsOwn = !fromEarlier || ((before) => judgeWords(u.request).some((w) => !before.has(w) && judgeWords(query).includes(w)))(new Set(thread.flatMap(judgeWords)));
+      const used = clears && keepsOwn && ownScore !== undefined && (
         ownScore >= (opts.understandOwnFloor ?? UNDERSTOOD_OWN_FLOOR) ||
         (guardsOn && ownRank !== undefined && ownRank < (opts.understandOwnTop ?? UNDERSTOOD_OWN_TOP)));
       requestCard = leadingCard(candR, isCard, await supportOf(candR));
@@ -1581,7 +1764,7 @@ async function askCore(
         topScore = best(candR);
         searchText = u.request;
         // The model that answers sees the hiker's own messages, never the request.
-        earlier = history.slice(-UNDERSTAND_HISTORY).join(' / ');
+        earlier = thread.slice(-UNDERSTAND_HISTORY).join(' / ');
       }
     } else if (u !== undefined) {
       understood = { intent: u.intent, request: u.request, used: false };
@@ -1727,6 +1910,9 @@ async function askCore(
   // A card must never be shown, open or folded, after a condition it is not
   // for (conditions.ts). A folded offer becomes the condition's own card.
   let blocked: { card: string; condition: string } | undefined;
+  let repeatHeld: string | undefined;
+  /** #286: a card kept for a follow-up whose question none of its lines answers. */
+  let cardMisses = false;
   if (offer !== undefined) {
     const by = blockingCondition(offer.title, blockers);
     const instead = by === undefined ? undefined : await cardByTitle(by.card);
@@ -1799,10 +1985,14 @@ async function askCore(
   }
 
   if (intent === 'chat') {
-    return {
-      kind: 'chat', reply: offer === undefined ? CHAT_REPLY : CHAT_REPLY_WITH_OFFER, offer: offer ?? null,
-      diagnostics: { ...baseDiag, candidates, topScore, tokensBefore: 0, tokensAfter: 0, contextReduction: 0 },
-    };
+    const next = guardsOn ? await nextStepAfter(query, lastShown, backend, store) : undefined;
+    const diagnostics = { ...baseDiag, candidates, topScore, tokensBefore: 0, tokensAfter: 0, contextReduction: 0,
+      ...(next === undefined ? {} : { nextStep: { at: next.at, sim: next.sim, used: next.text !== undefined } }) };
+    if (next?.text !== undefined) {
+      // The card stays folded beneath, so the whole of it is a tap away.
+      return { kind: 'chat', reply: next.text, offer: toOffer(lastShown!, citeOf(lastShown!, 0)), progress: true, diagnostics };
+    }
+    return { kind: 'chat', reply: offer === undefined ? CHAT_REPLY : CHAT_REPLY_WITH_OFFER, offer: offer ?? null, diagnostics };
   }
 
   // #152: a card opened under the gate because it led the message's own search
@@ -2108,6 +2298,21 @@ async function askCore(
 
   const cardMode = opts.cardAnswer ?? 'verbatim';
   let clear = forcedCard ?? clearCard(usable, retrievalOpts.reserve, await supportOf(usable));
+  // #268: the card the matcher is sure of, when the search found it too, is
+  // shown above the gate as it is under it ('opened', above). Between the
+  // gate and CARD_TOP_FLOOR neither rule held: "we can see a big smoke column
+  // a few ridges over" led with the wildfire card at 0.30 (matcher 0.73) and
+  // got a written answer, and "a wildfire started on the slope below the
+  // trailhead" (0.82) the same. Only a first message that says what is
+  // happening; a specific question keeps its written answer.
+  if (clear === undefined && forcedCard === undefined && saidSure !== undefined && saidKind === undefined &&
+      history.length === 0 && !asksSpecifically(query) && !saysResolved(query) && cardMode === 'verbatim') {
+    const said = usable.find((c) => isCard(c) && c.chunk.section === saidSure.label);
+    if (said !== undefined && ownCard(said) !== undefined) {
+      clear = said;
+      saidUsed.push('opened');
+    }
+  }
   // The same holds for the understanding step's search: "what's the magnetic
   // declination where I'm standing?" after "how can I find north?" was read as
   // a navigation request and repeated the finding-north card word for word
@@ -2176,6 +2381,46 @@ async function askCore(
       if (card !== undefined && !usable.some((x) => x.chunk.id === card.chunk.id)) usable = [card, ...usable];
     }
   }
+  // #240: the card just shown is not shown again, whole, for a specific
+  // question it does not answer. "should i pop it" after the burns card and
+  // "can she walk on it" after the sprain card got the same card again (11
+  // of 17 repeats in the dev chats fell short, docs/c258). The lines that
+  // answer it still come from the card (#109); with none close enough, the
+  // model writes, with the card first and the conversation in view ("Do not
+  // pop the blister"). Only questions (Ryan, 2026-11-22): told a plain
+  // statement, the model wrote off the point ("it's about 7pm" after the lost
+  // card got how to find north with a watch), so a statement keeps the card.
+  // An update on the condition, a bare "what now", anything with a danger
+  // sign, and the cards for a danger that lasts (CARD_HOLDS_FOLLOW_UPS) keep
+  // it too.
+  if (clear !== undefined && guardsOn && cardMode === 'verbatim' && opts.lead !== false && lastShown?.chunk.id === clear.chunk.id &&
+      asksSpecifically(query) && !CARD_HOLDS_FOLLOW_UPS.has(clear.chunk.section) && !dangerNow && !petPatient && !SYMPTOM_UPDATE.test(query) && !BARE_ASK.test(query)) {
+    const shown = clear;
+    const picked = matchCardLines(await queryVector(backend, query), parseCard(shown.chunk.text), store.cardLineVectorsFor?.(shown.chunk.id), query);
+    if (picked.length === 0) {
+      clear = undefined;
+      repeatHeld = shown.chunk.section;
+      usable = [shown, ...usable.filter((c) => c.chunk.id !== shown.chunk.id)];
+      earlier ??= (opts.history ?? []).slice(-UNDERSTAND_HISTORY).join(' / ') || undefined;
+    }
+  }
+  // #286: a card that holds stays for any follow-up, but when no line of it
+  // answers what is asked, the reply says so first: "How to tell difference
+  // between black and brown?" after the bear card got the bear card again as
+  // if it were the answer (tester rating, 2026-11-22). Only a question that
+  // asks for information: not a how-to, whose answer is the card's steps, and
+  // not a yes/no question about the care. "should i sit her up against a
+  // tree" after the neck card, "do we play dead" after the bear card and "is
+  // it ok to let him nap" after the head-injury card matched no single line,
+  // but the card answers them (keep them flat; when to play dead; watch them),
+  // and "my guides don't answer that" would cast doubt on it (decision sweep).
+  if (clear !== undefined && guardsOn && cardMode === 'verbatim' && lastShown?.chunk.id === clear.chunk.id &&
+      CARD_HOLDS_FOLLOW_UPS.has(clear.chunk.section) && asksSomething(query) && !HOW_TO.test(query) && !YES_NO.test(query) &&
+      !/\b(?:is|are) it (?:ok|okay|safe|fine|alright|all right)\b/i.test(query) && !dangerNow && !petPatient &&
+      !SYMPTOM_UPDATE.test(query) && !BARE_ASK.test(query)) {
+    const picked = matchCardLines(await queryVector(backend, query), parseCard(clear.chunk.text), store.cardLineVectorsFor?.(clear.chunk.id), query);
+    if (picked.length === 0) cardMisses = true;
+  }
   if (cardMode !== 'off' && clear !== undefined) {
     const card = clear;
     const parsed = parseCard(card.chunk.text);
@@ -2184,6 +2429,7 @@ async function askCore(
     const diagnostics = {
       ...baseDiag, candidates, topScore, sufficient: null,
       tokensBefore: 0, tokensAfter: 0, contextReduction: 0, cardAnswer: cardMode,
+      ...(cardMisses ? { cardMisses: true as const } : {}),
     };
     const common = { kind: 'answer' as const, citations: [citeOf(card, 0)], prompt, medical: MEDICAL_DOMAINS.has(card.chunk.domain), diagnostics };
     if (cardMode === 'card-only') {
@@ -2507,6 +2753,7 @@ async function askCore(
       tokensBefore: compressed.tokensBefore,
       tokensAfter: compressed.tokensAfter,
       contextReduction: compressed.reduction,
+      ...(repeatHeld === undefined ? {} : { repeatHeld }),
       ...(opts.deep === undefined ? {} : { deep: deepInfo }),
       ...(guardsOn ? { answerGuard } : {}),
     },
@@ -2624,8 +2871,28 @@ export async function predictCost(
   deps: PipelineDeps,
   opts: Pick<AskOptions, 'state' | 'retrieval' | 'abstainThreshold' | 'saidAs'>,
 ): Promise<ReplyCost> {
-  const { store, packs, backend } = deps;
   if (query.trim() === '' || ONLY_ACKNOWLEDGES.test(query)) return 'quick';
+  const found = await searchOnly(query, deps, opts);
+  if (found.top < (opts.abstainThreshold ?? DEFAULT_ABSTAIN_THRESHOLD)) return 'quick';
+  if (found.card !== undefined) return 'quick';
+  const { backend } = deps;
+  if (opts.saidAs !== undefined) {
+    const said = saidAs(opts.saidAs, await queryVector(backend, query))[0];
+    if (said !== undefined && said.p >= opts.saidAs.sure && noCardKind(said.label) !== 'other' && noCardKind(said.label) !== 'gear' && noCardKind(said.label) !== 'minor') return 'quick';
+  }
+  return 'written';
+}
+
+/**
+ * The search alone, on the message alone (as predictCost): its best score,
+ * and the field card that clearly leads it, if one does.
+ */
+async function searchOnly(
+  query: string,
+  deps: PipelineDeps,
+  opts: Pick<AskOptions, 'state' | 'retrieval'>,
+): Promise<{ top: number; card: ScoredChunk | undefined }> {
+  const { store, packs, backend } = deps;
   const retrievalOpts = opts.retrieval ?? DEFAULT_RETRIEVAL;
   const keywords = extractKeywords(withExposures(query));
   const unscoped = packs.filter((p) => p.scope.kind !== 'us-state' || p.scope.state === opts.state);
@@ -2636,13 +2903,21 @@ export async function predictCost(
   const domains = [...new Set([...routed.domains, ...unscoped.filter((p) => ids.includes(p.id)).flatMap((p) => p.domains)])];
   const candidates = await retrieve(keywords, ids, store, backend, retrievalOpts, domains, query);
   const top = candidates.reduce((m, c) => Math.max(m, c.score), 0);
-  if (top < (opts.abstainThreshold ?? DEFAULT_ABSTAIN_THRESHOLD)) return 'quick';
-  // A card that clearly matches, or one the matcher is sure of, is shown as it is.
+  // A card that clearly matches is shown as it is.
   const usable = candidates.filter((c) => c.chunk.audience !== 'provider');
-  if (clearCard(usable, retrievalOpts.reserve) !== undefined) return 'quick';
-  if (opts.saidAs !== undefined) {
-    const said = saidAs(opts.saidAs, await queryVector(backend, query))[0];
-    if (said !== undefined && said.p >= opts.saidAs.sure && noCardKind(said.label) !== 'other' && noCardKind(said.label) !== 'gear' && noCardKind(said.label) !== 'minor') return 'quick';
-  }
-  return 'written';
+  return { top, card: clearCard(usable, retrievalOpts.reserve) };
+}
+
+/**
+ * #286: whether a question, asked on its own, finds enough to be answered:
+ * its search clears the gate, or a field card clearly leads it. For the
+ * choices of a question back, so a tap never leads to another dead end.
+ */
+export async function searchAnswers(
+  query: string,
+  deps: PipelineDeps,
+  opts: Pick<AskOptions, 'state' | 'retrieval' | 'abstainThreshold'>,
+): Promise<boolean> {
+  const found = await searchOnly(query, deps, opts);
+  return found.card !== undefined || found.top >= (opts.abstainThreshold ?? DEFAULT_ABSTAIN_THRESHOLD);
 }

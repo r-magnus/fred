@@ -15,6 +15,7 @@
  * whether the bytes come from a phone's file handle or a test fixture.
  */
 
+import { checkSpots, type CheckSpot, type TrackPoint } from './check-spots.ts';
 import { decodeTile, type TileLayer } from './mvt.ts';
 import { COVER_FACTOR, OFF_PATH_FACTOR, OFF_TRAIL_WEIGHT, STEEP_GRADE, STREAM_CROSSING_S, climb, toblerSpeed, trailTime } from './cost.ts';
 import {
@@ -70,6 +71,12 @@ export interface Route {
   readonly notes: readonly RouteNote[];
   /** Whether heights came from contours (false: the climb figures are 0). */
   readonly hasElevation: boolean;
+  /**
+   * Where to stop and check for bars on the way (#297): the route's high
+   * points and every 2 km. Drawn on routes to signal; without contours, only
+   * the 2 km spots.
+   */
+  readonly checkSpots: readonly CheckSpot[];
 }
 
 export type PlanFailure =
@@ -403,6 +410,21 @@ function assemble(
   const goalLeg = goal.legs.get(last);
   if (goalLeg !== undefined) steps.push(legStep([...goalLeg].reverse(), goal.onTrail.get(last) === true));
 
+  // The walk point by point, unsimplified, for the check spots (#297). Grid and
+  // trail steps carry a height per point; the short snap legs carry none.
+  const track: TrackPoint[] = [];
+  let along = 0;
+  for (const s of steps) {
+    for (let i = 0; i < s.pts.length; i++) {
+      const p = s.pts[i]!;
+      if (track.length > 0 && i === 0) continue; // a step starts where the last one ended
+      if (i > 0) along += Math.hypot(p[0] - s.pts[i - 1]![0], p[1] - s.pts[i - 1]![1]) * mPerUnit;
+      const [lon, lat] = worldToLonLat(p[0], p[1]);
+      const h = grid.hasElevation && s.profile.length === s.pts.length ? s.profile[i]! : null;
+      track.push({ lon, lat, meters: along, height: h });
+    }
+  }
+
   // Merge steps into stretches. A snapped start/end leg (way -1, path) joins
   // the trail stretch next to it rather than standing alone.
   const merged: RawStep[] = [];
@@ -457,5 +479,6 @@ function assemble(
     straightMeters,
     notes: [...notes],
     hasElevation: grid.hasElevation,
+    checkSpots: checkSpots(track),
   };
 }

@@ -55,6 +55,15 @@ test('signal messages are told apart from lost ones (#77)', () => {
     'I need to call 911 but I have no bars',
     "I can't call 911",
     'my phone has no signal and my friend is hurt',
+    // #301: asking whether there is signal where you stand.
+    'do i have signal here',
+    'Do we have any service up here?',
+    'will I get bars at the lake?',
+    'am I in coverage?',
+    'will my phone work here?',
+    'does my cell phone get reception at the trailhead',
+    'can I call 911 from here?',
+    'could we text out from the pass?',
     // Curly apostrophes, as the iOS keyboard types them.
     'I don’t have any service',
     'I can’t call 911',
@@ -75,6 +84,11 @@ test('signal messages are told apart from lost ones (#77)', () => {
     'is there a ranger service near Yosemite?',
     'where can I find water?',
     'are there bears around here?',
+    'do I have a signal mirror in my kit?',
+    'should I have a signal whistle?',
+    'can I call my dog back?',
+    'does my phone work as a compass?',
+    'do we have enough water?',
   ]) assert.ok(!wantsSignal(m), m);
 });
 

@@ -44,6 +44,12 @@ const WANTS_SIGNAL: readonly RegExp[] = [
   /\bwhere\s+(?:can|could|do|would|should)\s+(?:i|we)\s+(?:go\s+to\s+)?(?:make\s+a\s+(?:phone\s+)?call|(?:call|phone|text)\s+(?:from|out|for\s+help|911|someone))\b/i,
   // "how far is the nearest signal?", "which way do I go to get reception?"
   new RegExp(String.raw`\b(?:how\s+far|which\s+way|what\s+direction|nearest|closest)\b[^.?!]{0,40}?\b(?:a|any|some|the|get|find|have|for|to|nearest|closest|better|cell|phone|mobile)\s+(?:${SIGNAL})\b`, 'i'),
+  // "do I have signal here?", "will we get any bars up there?" (#301)
+  new RegExp(String.raw`\b(?:do|does|will|would|can|could|should|am|are)\s+(?:i|we)\s+(?:still\s+)?(?:have|get|find|pick up|be in|in)\s+(?:(?:a|any|some|good|enough)\s+)*(?:${SIGNAL}|service)\b`, 'i'),
+  // "will my phone work here?", "does my phone get reception up there?"
+  new RegExp(String.raw`\b(?:do|does|will|would|can|could)\s+(?:my|our|a|the)\s+(?:cell\s*)?phones?\s+(?:work(?!\s+(?:as|like|for|with|without|offline))|get\s+(?:(?:a|any|some)\s+)*(?:${SIGNAL}|service))\b`, 'i'),
+  // "can I call 911 from here?", "could we text out?"
+  /\b(?:can|could)\s+(?:i|we)\s+(?:call|text|phone)\s+(?:911|out|for\s+help|for\s+rescue)\b/i,
   // "is there cell coverage around here?"
   new RegExp(String.raw`\b(?:is|are)\s+there\s+(?:any\s+)?(?:${SIGNAL})\b`, 'i'),
   // "I can't call 911", "can't get a text out"

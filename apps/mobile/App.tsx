@@ -46,6 +46,7 @@ import { agreementWanted, guidesOnPhone, markAgreed, markSetupDone, wizardWanted
 import { BetaNoticeScreen } from './src/beta-notice.tsx';
 import { loadChats, removeChat, restoreChat, saveChat, type SavedChat } from './src/chat-log.ts';
 import { appVersion, flushFeedback, platform, rate } from './src/feedback.ts';
+import { flushUsage, noteUsage, usageEver } from './src/usage.ts';
 import { keepDownloadsOutOfBackup } from './src/backup.ts';
 import type { Thumb } from './src/feedback-outbox.ts';
 import { RateReply, type ReplyRating } from './src/rate-reply.tsx';
@@ -122,6 +123,8 @@ interface Turn {
   lead?: string;
   /** #172: what a plain decline says, fitted to the message. */
   decline?: DeclineReply;
+  /** #286: "Did you mean one of these?": questions Fred can answer, one tap each. */
+  askBack?: readonly string[];
   /** #247: the hiker's thumbs up or down, and any comment. */
   rating?: ReplyRating;
 }
@@ -374,6 +377,21 @@ function Screen() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void flushFeedback(); });
     return () => sub.remove();
   }, []);
+
+  // #285: usage counts (src/usage.ts): one 'open' a day, sent like ratings.
+  // A phone set up before counting began says so once, so it still counts as
+  // having finished setup.
+  useEffect(() => {
+    if (!wizardWanted() && guidesOnPhone() && !usageEver('setup_done') && !usageEver('setup_found')) noteUsage('setup_found');
+    noteUsage('open');
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') { noteUsage('open'); void flushUsage(); } });
+    return () => sub.remove();
+  }, []);
+  // #285: whether Fred could start on this phone. A failure without the guides is a setup that didn't finish, counted there.
+  useEffect(() => {
+    if (load.phase === 'ready') noteUsage('model_ready');
+    else if (load.phase === 'failed' && guidesOnPhone()) noteUsage('model_failed');
+  }, [load.phase]);
   /** #247: scrolls just far enough that this view (the rating box) is wholly in sight. */
   const reveal = useCallback((box: View): void => {
     const sv = scroller.current;
@@ -438,6 +456,7 @@ function Screen() {
     const question = (questionText ?? draft).trim().replace(/[‘’ʼ]/g, "'");
     const eng = engine.current;
     if (question === '' || eng === null || busy) return;
+    if (!viaHook) noteUsage('ask');
 
     const id = nextId.current++;
     const askState = withState === undefined ? state : withState;
@@ -513,6 +532,7 @@ function Screen() {
           ...(res.offer === undefined ? {} : { offer: res.offer }),
           ...(res.lead === undefined ? {} : { lead: res.lead }),
           ...(res.decline === undefined ? {} : { decline: res.decline }),
+          ...(res.askBack === undefined ? {} : { askBack: res.askBack }),
         });
         return;
       }
@@ -691,7 +711,7 @@ function Screen() {
   };
 
   if (setup) {
-    return <SetupWizard onDone={() => { markSetupDone(); setSetup(false); setNotice(agreementWanted()); }} />;
+    return <SetupWizard onDone={() => { markSetupDone(); noteUsage('setup_done'); setSetup(false); setNotice(agreementWanted()); }} />;
   }
   if (notice) {
     return <BetaNoticeScreen onAgree={() => { markAgreed(); setNotice(false); }} />;
@@ -706,8 +726,18 @@ function Screen() {
         <View style={styles.loading}>
           <Image source={LOGO} style={styles.wordmark} resizeMode="contain" accessibilityLabel="Fred" />
           {!failed && <CalmLoader size={72} style={styles.loadShapes} />}
-          <Text style={failed ? styles.loadFailed : styles.loadNote}>{describePhase(load)}</Text>
+          {/* Guides not all here (a download that stopped): setup, not a model fault. */}
+          <Text style={failed ? styles.loadFailed : styles.loadNote}>
+            {failed && !guidesOnPhone() ? 'Fred\u2019s guides aren\u2019t all on this phone yet.' : describePhase(load)}
+          </Text>
           {!failed && <Text style={styles.loadHint}>Getting the guides ready. This takes a moment.</Text>}
+          {/* A model that wouldn't start: what a tester screenshots. */}
+          {load.phase === 'failed' && load.detail !== undefined && guidesOnPhone() && (
+            <>
+              <Text style={styles.loadAsk}>If you&apos;re seeing this, send a screenshot to the developer.</Text>
+              <Text style={styles.loadDetail} selectable>{load.detail.join('\n')}</Text>
+            </>
+          )}
           {/* A phone with no guides: setup is where they come from. */}
           {failed && !guidesOnPhone() && (
             <Pressable style={styles.loadSetup} onPress={() => setSetup(true)} accessibilityRole="button">
@@ -870,6 +900,22 @@ function Screen() {
                   </Text>
                 ) : (
                   <Text style={styles.hint}>The closest field card, in case it&apos;s what you need:</Text>
+                )}
+                {/* #286: a question back. A tap asks the choice like a typed
+                    message; only the newest reply keeps its choices. */}
+                {t.askBack !== undefined && t.offer === undefined && t.id === turns.at(-1)?.id && !busy && (
+                  <View style={styles.askBack}>
+                    {t.askBack.map((c) => (
+                      <Pressable key={c} style={styles.askBackButton} onPress={() => { void send(c); }}
+                        accessibilityRole="button" accessibilityLabel={`Ask: ${c}`}>
+                        <Text style={styles.stateButtonText}>{c}</Text>
+                      </Pressable>
+                    ))}
+                    <Pressable style={styles.askBackButton} onPress={() => input.current?.focus()}
+                      accessibilityRole="button" accessibilityLabel="Something else: type your own question">
+                      <Text style={styles.clarifyOther}>Something else…</Text>
+                    </Pressable>
+                  </View>
                 )}
               </View>
             )}
@@ -1110,6 +1156,7 @@ const makeStyles = (palette: Palette) => StyleSheet.create({
   clarify: { marginTop: 14, borderTopWidth: 1, borderTopColor: palette.sand, paddingTop: 12 },
   clarifyQ: { color: palette.ink, fontSize: 15, fontWeight: '600' },
   clarifyOther: { color: palette.moss, fontSize: 14, fontWeight: '600' },
+  askBack: { marginTop: 12, gap: 8, alignItems: 'flex-start' },
   root: { flex: 1, backgroundColor: palette.cream },
   loading: { flex: 1, alignItems: 'center', paddingTop: 12 },
   wordmark: { height: 76, width: 76 * LOGO_RATIO, tintColor: palette.logo },
@@ -1120,6 +1167,8 @@ const makeStyles = (palette: Palette) => StyleSheet.create({
   loadSetup: { marginTop: 22, borderRadius: radius.pill, backgroundColor: palette.pine, paddingHorizontal: 26, paddingVertical: 14 },
   loadSetupText: { color: palette.paper, fontSize: 16, fontWeight: '700' },
   loadFailed: { color: palette.clay, fontSize: 14, textAlign: 'center', paddingHorizontal: 32, lineHeight: 20, marginTop: 24 },
+  loadAsk: { color: palette.ink, fontSize: 14, textAlign: 'center', paddingHorizontal: 32, lineHeight: 20, marginTop: 12 },
+  loadDetail: { color: palette.moss, fontSize: 11, lineHeight: 15, paddingHorizontal: 24, marginTop: 16, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
 
   // #209: the logo at the top right, clear of the menu tab on the left.
   header: {
@@ -1184,6 +1233,11 @@ const makeStyles = (palette: Palette) => StyleSheet.create({
     minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center',
   },
   stateButtonText: { color: palette.ink, fontSize: 15, fontWeight: '600' },
+  // Whole questions: left-aligned, wrapping, full width, 48 px tall at least.
+  askBackButton: {
+    backgroundColor: palette.oat, borderRadius: radius.control, paddingHorizontal: 16, paddingVertical: 10,
+    minHeight: 48, alignSelf: 'stretch', justifyContent: 'center',
+  },
 
   composer: { paddingHorizontal: 12, paddingTop: 8 },
   // One floating pill: the text box with the Ask button inside it.

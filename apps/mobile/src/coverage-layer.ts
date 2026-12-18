@@ -15,7 +15,9 @@ import { File, Paths } from 'expo-file-system';
 import { gunzipSync } from 'fflate';
 import { cellToLatLng, cellsToMultiPolygon, latLngToCell } from 'h3-js';
 import { insideState, MAJOR_CARRIERS } from '@fred/geo';
+import type { LowGround } from '@fred/geo/route';
 import { loadCarrier } from './carrier.ts';
+import { lowGroundAt } from './route-source.ts';
 import {
   decodePack, nearestCoverage, describeBearing, zoneOf, zonesNear, anyCarrier, carrierCells,
   COVERAGE_RES, type CoveragePack, type NearestCoverage,
@@ -58,6 +60,11 @@ export interface CoverageView {
    * suggests a walking route to it for someone who is lost (#226).
    */
   readonly signalAt: { readonly latitude: number; readonly longitude: number; readonly meters: number } | null;
+  /**
+   * Coverage is reported here, but the spot sits well below the land around
+   * it (`lowGround`), where bars often come and go (B-KR2).
+   */
+  readonly patchy: boolean;
 }
 
 /** A carrier's display name: the pack's, then the national list's. */
@@ -65,6 +72,9 @@ export function carrierName(pack: CoveragePack | null, id: string | null): strin
   if (id === null) return null;
   return pack?.carriers.find((c) => c.id === id)?.name ?? MAJOR_CARRIERS[id] ?? null;
 }
+
+/** Said after the coverage line on low ground (B-KR2). */
+export const PATCHY = 'You are low here, below the land around you, so bars may come and go. Higher ground nearby is your best bet.';
 
 const walk = (n: NearestCoverage | null, rings: number): string => n === null
   ? `none within about ${Math.round(rings * 1.2)} km`
@@ -85,6 +95,7 @@ export function coverageNear(
   pack: CoveragePack,
   carrierId: string | null,
   rings = 25,
+  low: LowGround | null = null,
 ): CoverageView {
   const origin = latLngToCell(latitude, longitude, COVERAGE_RES);
   const mine = carrierCells(pack, carrierId);
@@ -120,11 +131,17 @@ export function coverageNear(
   } else {
     advice = 'A carrier reports coverage here. Set your carrier to see its gaps.';
   }
+  // The map cell is ~5 km²; the ridge above has bars, the valley floor often
+  // has none. Said wherever some carrier reports coverage, the carrier gap
+  // included: its "911 may still connect" rests on the same towers.
+  const patchy = here !== 'no-service' && low !== null && low.low;
+  if (patchy) advice += ` ${PATCHY}`;
   return {
     carrierGap: shape(zones.carrierGap),
     noService: shape(zones.noService),
     advice,
     carrierName: gapFor === null ? null : name,
+    patchy,
     signalAt: target === null || target.rings === 0 ? null : (() => {
       const [lat, lng] = cellToLatLng(target.cell);
       return { latitude: lat, longitude: lng, meters: target.meters };
@@ -142,6 +159,6 @@ export async function signalAdvice(
   fix: { readonly latitude: number; readonly longitude: number; readonly state: string | null },
 ): Promise<string | null> {
   if (fix.state === null) return null;
-  const [pack, carrier] = await Promise.all([loadCoverage(fix.state), loadCarrier()]);
-  return pack === null ? null : coverageNear(fix.latitude, fix.longitude, fix.state, pack, carrier.id).advice;
+  const [pack, carrier, low] = await Promise.all([loadCoverage(fix.state), loadCarrier(), lowGroundAt(fix.latitude, fix.longitude)]);
+  return pack === null ? null : coverageNear(fix.latitude, fix.longitude, fix.state, pack, carrier.id, undefined, low).advice;
 }
